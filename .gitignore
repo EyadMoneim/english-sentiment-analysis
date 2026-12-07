@@ -72,12 +72,14 @@ models/*/*
 !models/*/README.md
 
 # ==========================================
-# Datasets (Never commit large raw/split datasets)
+# Datasets (CSV datasets tracked via Git LFS in .gitattributes)
 # ==========================================
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/*.csv
 data/processed/*
 !data/processed/.gitkeep
+!data/processed/*.csv
 
 # ==========================================
 # Frontend (Node, React, Vite, TypeScript)
