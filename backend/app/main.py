@@ -1,8 +1,54 @@
-"""Structural placeholder for the FastAPI application entry point.
+"""FastAPI application entry point for local DistilBERT sentiment prediction."""
 
-Planned responsibilities:
-- Initialize the FastAPI application instance
-- Configure CORS for the local frontend (`http://localhost:5173`)
-- Register API routers from `app.api.routes`
-- Manage application startup/shutdown lifecycle (including releasing loaded models on shutdown)
-"""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.routes import router as sentiment_router
+from app.config import Settings, enforce_offline_env, get_settings
+from app.core.model_manager import DistilBertModelManager
+from app.services.prediction_service import PredictionService
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the local FastAPI application without preloading models."""
+    resolved_settings = settings or get_settings()
+    enforce_offline_env(resolved_settings)
+
+    model_manager = DistilBertModelManager(resolved_settings)
+    prediction_service = PredictionService(model_manager)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            model_manager.unload()
+
+    application = FastAPI(
+        title="English Sentiment Analysis API (DistilBERT Local)",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+
+    application.state.settings = resolved_settings
+    application.state.model_manager = model_manager
+    application.state.prediction_service = prediction_service
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.cors_origin_list,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept"],
+    )
+
+    application.include_router(sentiment_router)
+    return application
+
+
+app = create_app()
