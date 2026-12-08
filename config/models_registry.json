@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "dataset": {
+    "name": "IMDB Movie Reviews",
+    "total_samples": 50000,
+    "text_column": "review",
+    "label_column": "sentiment",
+    "classes": ["negative", "positive"],
+    "label_to_id": {
+      "negative": 0,
+      "positive": 1
+    }
+  },
+  "models": [
+    {
+      "id": "baseline-tfidf-logreg",
+      "display_name": "TF-IDF + Logistic Regression (Baseline)",
+      "type": "baseline",
+      "owner": "Shared Team",
+      "pretrained_name": null,
+      "local_path": "models/baseline_tfidf_logreg",
+      "notebook_path": "notebooks/shared/03_baseline_tfidf_logreg.ipynb",
+      "include_in_transformer_comparison": false,
+      "quantization": null,
+      "adapter_path": null
+    },
+    {
+      "id": "distilbert",
+      "display_name": "DistilBERT",
+      "type": "transformer",
+      "owner": "Eyad",
+      "pretrained_name": "distilbert-base-uncased",
+      "local_path": "models/distilbert",
+      "notebook_path": "notebooks/models/distilbert_eyad.ipynb",
+      "include_in_transformer_comparison": true,
+      "quantization": null,
+      "adapter_path": null
+    },
+    {
+      "id": "electra-small",
+      "display_name": "ELECTRA-small",
+      "type": "transformer",
+      "owner": "Esmat",
+      "pretrained_name": "google/electra-small-discriminator",
+      "local_path": "models/electra-small",
+      "notebook_path": "notebooks/models/electra_small_esmat.ipynb",
+      "include_in_transformer_comparison": true,
+      "quantization": null,
+      "adapter_path": null
+    },
+    {
+      "id": "bert-base",
+      "display_name": "BERT-base",
+      "type": "transformer",
+      "owner": "Sara",
+      "pretrained_name": "bert-base-uncased",
+      "local_path": "models/bert-base",
+      "notebook_path": "notebooks/models/bert_base_sara.ipynb",
+      "include_in_transformer_comparison": true,
+      "quantization": null,
+      "adapter_path": null
+    },
+    {
+      "id": "roberta-base",
+      "display_name": "RoBERTa-base",
+      "type": "transformer",
+      "owner": "Abdelrahman",
+      "pretrained_name": "roberta-base",
+      "local_path": "models/roberta-base",
+      "notebook_path": "notebooks/models/roberta_base_abdelrahman.ipynb",
+      "include_in_transformer_comparison": true,
+      "quantization": null,
+      "adapter_path": null
+    },
+    {
+      "id": "albert-base-v2",
+      "display_name": "ALBERT-base-v2",
+      "type": "transformer",
+      "owner": "Hatem",
+      "pretrained_name": "albert-base-v2",
+      "local_path": "models/albert-base-v2",
+      "notebook_path": "notebooks/models/albert_base_v2_hatem.ipynb",
+      "include_in_transformer_comparison": true,
+      "quantization": null,
+      "adapter_path": null
+    },
+    {
+      "id": "deberta-v3-small",
+      "display_name": "DeBERTa-v3-small",
+      "type": "transformer",
+      "owner": "Moatasem",
+      "pretrained_name": "microsoft/deberta-v3-small",
+      "local_path": "models/deberta-v3-small",
+      "notebook_path": "notebooks/models/deberta_v3_small_moatasem.ipynb",
+      "include_in_transformer_comparison": true,
+      "quantization": null,
+      "adapter_path": null
+    }
+  ]
+}

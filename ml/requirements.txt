@@ -1,0 +1,27 @@
+# =============================================================================
+# Optional Local ML & Notebook Dependencies (Training / Evaluation)
+# Most model training will run on Google Colab, where PyTorch & common packages
+# are preinstalled. Use this manifest if running notebooks or ml/ utilities locally.
+# =============================================================================
+
+# Core ML & Data
+numpy>=1.26.0,<3.0.0
+pandas>=2.2.0,<3.0.0
+scikit-learn>=1.5.0,<2.0.0
+joblib>=1.4.0,<2.0.0
+
+# PyTorch & Hugging Face Ecosystem
+# On Windows with an NVIDIA GPU, install the CUDA-enabled PyTorch wheel from
+# https://pytorch.org/get-started/locally/ before installing the rest.
+torch>=2.2.0
+transformers>=4.44.0,<5.0.0
+datasets>=2.20.0,<4.0.0
+accelerate>=0.33.0,<2.0.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
+safetensors>=0.4.3
+
+# Visualization & Notebooks
+matplotlib>=3.9.0,<4.0.0
+seaborn>=0.13.0,<1.0.0
+jupyter>=1.0.0
