@@ -1,0 +1,163 @@
+{
+  "model_id": "deberta-v3-small",
+  "owner": "Moatasem",
+  "base_checkpoint": "microsoft/deberta-v3-small",
+  "created_utc": "2026-12-08T02:31:27.604584+00:00",
+  "smoke_test": false,
+  "label_mapping": {
+    "0": "negative",
+    "1": "positive"
+  },
+  "data": {
+    "split_dir": "/content/drive/MyDrive/AI2 project/data",
+    "input_column": "cleaned_review",
+    "train_rows": 39663,
+    "validation_rows": 4957,
+    "test_rows": 4958
+  },
+  "hyperparameters": {
+    "model_id": "deberta-v3-small",
+    "owner": "Moatasem",
+    "model_name": "microsoft/deberta-v3-small",
+    "seed": 42,
+    "batch_size": 3,
+    "grad_accum_steps": 4,
+    "eval_batch_size": 16,
+    "max_length": 256,
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.06,
+    "num_epochs": 3,
+    "max_grad_norm": 1.0,
+    "use_amp": true,
+    "num_workers": 2,
+    "save_every_steps": 500,
+    "log_every_steps": 100,
+    "selection_metric": "f1",
+    "early_stop_patience": null,
+    "resume": true,
+    "smoke_test": false,
+    "allow_cpu": false,
+    "allow_test_rerun": false,
+    "effective_batch_size": 12,
+    "total_optimizer_steps_planned": 9918,
+    "warmup_steps": 595
+  },
+  "environment": {
+    "python": "3.13.16",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "transformers": "5.24.1",
+    "gpu": {
+      "name": "Tesla T4",
+      "compute_capability": "7.5",
+      "total_vram_gb": 14.56,
+      "free_vram_gb_at_start": 14.46
+    },
+    "amp": "float16"
+  },
+  "training": {
+    "full_fine_tuning": true,
+    "total_parameters": 141896450,
+    "trainable_parameters": 141896450,
+    "epochs_completed": 3,
+    "best_epoch": 3,
+    "selection_metric": "f1",
+    "selection_split": "validation",
+    "total_optimizer_steps": 9918,
+    "skipped_nonfinite_steps": 0,
+    "total_train_seconds": 7077.303878085998,
+    "mean_epoch_train_seconds": 2359.1012926953326,
+    "peak_vram_allocated_gb": 2.781613349914551
+  },
+  "validation_best": {
+    "accuracy": 0.9414968731087351,
+    "precision": 0.9375,
+    "recall": 0.9465434083601286,
+    "f1": 0.942,
+    "precision_macro": 0.9415516359918201,
+    "recall_macro": 0.9414774554963867,
+    "f1_macro": 0.9414924704924705,
+    "per_class": {
+      "negative": {
+        "precision": 0.9456032719836401,
+        "recall": 0.9364115026326448,
+        "f1": 0.940984940984941,
+        "support": 2469
+      },
+      "positive": {
+        "precision": 0.9375,
+        "recall": 0.9465434083601286,
+        "f1": 0.942,
+        "support": 2488
+      }
+    },
+    "confusion_matrix": [
+      [
+        2312,
+        157
+      ],
+      [
+        133,
+        2355
+      ]
+    ],
+    "loss": 0.25294673576291943
+  },
+  "test": {
+    "accuracy": 0.9475594997983058,
+    "precision": 0.9452438049560352,
+    "recall": 0.9505627009646302,
+    "f1": 0.9478957915831663,
+    "precision_macro": 0.9475811858656398,
+    "recall_macro": 0.9475485569600479,
+    "f1_macro": 0.9475573151988101,
+    "per_class": {
+      "negative": {
+        "precision": 0.9499185667752443,
+        "recall": 0.9445344129554656,
+        "f1": 0.9472188388144539,
+        "support": 2470
+      },
+      "positive": {
+        "precision": 0.9452438049560352,
+        "recall": 0.9505627009646302,
+        "f1": 0.9478957915831663,
+        "support": 2488
+      }
+    },
+    "confusion_matrix": [
+      [
+        2333,
+        137
+      ],
+      [
+        123,
+        2365
+      ]
+    ],
+    "loss": 0.24201339719435347
+  },
+  "inference_time": {
+    "batched_test_pass_seconds": 35.838132413000494,
+    "batched_samples_per_second": 138.34426255430253,
+    "batched_ms_per_sample": 7.228344577047296,
+    "eval_batch_size": 16,
+    "single_review_latency_ms": {
+      "n_reviews": 200,
+      "mean": 22.98063600505884,
+      "median": 21.024304499405844,
+      "p95": 32.594399549816444,
+      "min": 18.096791000061785,
+      "max": 48.81585400107724
+    },
+    "includes": "tokenization + host-to-device transfer + forward pass + softmax"
+  },
+  "artifacts": {
+    "final_model_dir": "/content/drive/MyDrive/AI2 project/outputs/deberta-v3-small/final_model",
+    "best_model_dir": "/content/drive/MyDrive/AI2 project/outputs/deberta-v3-small/best_model",
+    "history_json": "/content/drive/MyDrive/AI2 project/outputs/deberta-v3-small/metrics/deberta_v3_small_history.json",
+    "history_csv": "/content/drive/MyDrive/AI2 project/outputs/deberta-v3-small/metrics/deberta_v3_small_history.csv",
+    "test_predictions_csv": "/content/drive/MyDrive/AI2 project/outputs/deberta-v3-small/metrics/deberta_v3_small_test_predictions.csv"
+  }
+}
