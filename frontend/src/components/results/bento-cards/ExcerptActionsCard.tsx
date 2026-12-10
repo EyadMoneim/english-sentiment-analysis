@@ -8,6 +8,8 @@ interface ExcerptActionsCardProps {
   onToggleCompare: () => void;
   onEditAndRerun: () => void;
   onNewAnalysis: () => void;
+  animate?: boolean;
+  animationKey?: string | number;
 }
 
 export function ExcerptActionsCard({
@@ -17,30 +19,43 @@ export function ExcerptActionsCard({
   onToggleCompare,
   onEditAndRerun,
   onNewAnalysis,
+  animate = true,
+  animationKey,
 }: ExcerptActionsCardProps) {
   const [expanded, setExpanded] = useState(false);
-  const needsToggle = reviewText.length > 220;
+  const needsToggle = reviewText.length > 260;
+  const wordCount = reviewText.trim() ? reviewText.trim().split(/\s+/).length : 0;
 
   return (
     <div className="bento-card">
       <div className="bento-card__top">
-        <span className="bento-card__label">Analyzed Review Excerpt</span>
-        <span className="mono" style={{ fontSize: '11.5px', color: 'var(--text-tertiary)' }}>
-          {timestamp}
-        </span>
+        <span className="studio-card-heading">Analyzed review</span>
+        <div className="excerpt-meta mono">
+          <span>{wordCount.toLocaleString()} words</span>
+          <span aria-hidden="true">·</span>
+          <span>{reviewText.length.toLocaleString()} chars</span>
+          <span aria-hidden="true">·</span>
+          <span>{timestamp}</span>
+        </div>
       </div>
 
-      <p className={`excerpt-text${!expanded && needsToggle ? ' excerpt-text--clamped' : ''}`}>
-        {reviewText}
-      </p>
+      <blockquote
+        key={animationKey}
+        className={`excerpt-quote${animate ? ' excerpt-quote--animate' : ''}`}
+      >
+        <p className={`excerpt-text${!expanded && needsToggle ? ' excerpt-text--clamped' : ''}`}>
+          “{reviewText}”
+        </p>
+      </blockquote>
 
       {needsToggle ? (
         <button
           type="button"
           className="excerpt-toggle"
           onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
         >
-          {expanded ? 'Show less' : 'Expand full review'}
+          {expanded ? 'Show less' : 'Read full review'}
         </button>
       ) : null}
 

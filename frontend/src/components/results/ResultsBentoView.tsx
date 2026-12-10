@@ -2,11 +2,18 @@ import { useMemo, type CSSProperties } from 'react';
 import { BarChart3, Plus } from 'lucide-react';
 import MagicBento, { type MagicBentoItem } from '../vendor/MagicBento';
 import type { ThemeMode } from '../../hooks/useTheme';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import {
   VISUAL_EFFORT_CONFIG,
+  type ModelInfo,
   type SessionRunRecord,
   type VisualEffort,
 } from '../../types/sentiment';
+import {
+  getMagicBentoGlowColor,
+  getMagicBentoThemeVars,
+  useViewMotionLifecycle,
+} from '../motion/bentoMotion';
 import { VerdictCard } from './bento-cards/VerdictCard';
 import { ProbabilityChartCard } from './bento-cards/ProbabilityChartCard';
 import { LatencyCard } from './bento-cards/LatencyCard';
@@ -16,6 +23,7 @@ import { ExcerptActionsCard } from './bento-cards/ExcerptActionsCard';
 
 interface ResultsBentoViewProps {
   run: SessionRunRecord;
+  backendModels: readonly ModelInfo[];
   theme: ThemeMode;
   visualEffort: VisualEffort;
   reducedMotion: boolean;
@@ -29,13 +37,9 @@ interface ResultsBentoViewProps {
   onOpenModelSpecs: () => void;
 }
 
-function isCoarsePointer(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) return false;
-  return window.matchMedia('(pointer: coarse)').matches;
-}
-
 export function ResultsBentoView({
   run,
+  backendModels,
   theme,
   visualEffort,
   reducedMotion,
@@ -49,49 +53,81 @@ export function ResultsBentoView({
   onOpenModelSpecs,
 }: ResultsBentoViewProps) {
   const effortConfig = VISUAL_EFFORT_CONFIG[visualEffort];
-  const coarse = isCoarsePointer();
-  const glowColor = theme === 'dark' ? '#8B5CF6' : '#7C3AED';
+  const coarse = useCoarsePointer();
+  const { animateCards, animateData, dataKey } = useViewMotionLifecycle(
+    'results',
+    run.id,
+    reducedMotion,
+  );
+  const glowColor = getMagicBentoGlowColor(theme);
 
   const items = useMemo<MagicBentoItem[]>(
     () => [
       {
         id: 'verdict',
-        colSpan: 2,
+        colSpan: 3,
         rowSpan: 1,
-        content: <VerdictCard prediction={run.prediction} reviewText={run.text} />,
+        content: (
+          <VerdictCard
+            prediction={run.prediction}
+            reviewText={run.text}
+            animate={animateData}
+            animationKey={dataKey}
+          />
+        ),
       },
       {
         id: 'latency',
-        colSpan: 1,
+        colSpan: 2,
         rowSpan: 1,
-        content: <LatencyCard prediction={run.prediction} />,
+        content: (
+          <LatencyCard
+            prediction={run.prediction}
+            animate={animateData}
+            animationKey={dataKey}
+          />
+        ),
       },
       {
         id: 'probabilities',
-        colSpan: 2,
+        colSpan: 3,
         rowSpan: 1,
-        content: <ProbabilityChartCard prediction={run.prediction} />,
+        content: (
+          <ProbabilityChartCard
+            prediction={run.prediction}
+            animate={animateData}
+            animationKey={dataKey}
+          />
+        ),
       },
       {
         id: 'tokens',
-        colSpan: 1,
+        colSpan: 2,
         rowSpan: 1,
-        content: <TokenBudgetCard prediction={run.prediction} reviewText={run.text} />,
+        content: (
+          <TokenBudgetCard
+            prediction={run.prediction}
+            reviewText={run.text}
+            animate={animateData}
+            animationKey={dataKey}
+          />
+        ),
       },
       {
         id: 'provenance',
-        colSpan: 1,
+        colSpan: 2,
         rowSpan: 1,
         content: (
           <ModelProvenanceCard
             prediction={run.prediction}
+            backendModels={backendModels}
             onOpenModelSpecs={onOpenModelSpecs}
           />
         ),
       },
       {
         id: 'excerpt',
-        colSpan: 2,
+        colSpan: 3,
         rowSpan: 1,
         content: (
           <ExcerptActionsCard
@@ -101,12 +137,17 @@ export function ResultsBentoView({
             onToggleCompare={onToggleCompare}
             onEditAndRerun={onEditAndRerun}
             onNewAnalysis={onNewAnalysis}
+            animate={animateData}
+            animationKey={dataKey}
           />
         ),
       },
     ],
     [
       run,
+      backendModels,
+      animateData,
+      dataKey,
       isSelectedForCompare,
       onOpenModelSpecs,
       onToggleCompare,
@@ -115,62 +156,35 @@ export function ResultsBentoView({
     ],
   );
 
-  const bentoStyle = useMemo(
-    () =>
-      ({
-        '--mb-surface': 'var(--bg-surface)',
-        '--mb-edge': 'var(--border-subtle)',
-        '--mb-highlight':
-          theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.9)',
-        '--mb-shadow': 'var(--shadow-card)',
-        '--mb-ink': 'var(--text-primary)',
-        '--mb-muted': 'var(--text-secondary)',
-        '--mb-focus': 'var(--accent-purple)',
-        '--mb-glow-alpha':
-          visualEffort === 'low'
-            ? theme === 'dark'
-              ? 0.52
-              : 0.42
-            : visualEffort === 'extra-max'
-              ? theme === 'dark'
-                ? 1
-                : 0.85
-              : theme === 'dark'
-                ? 0.85
-                : 0.65,
-        '--mb-spot-alpha':
-          visualEffort === 'low'
-            ? theme === 'dark'
-              ? 0.05
-              : 0.035
-            : visualEffort === 'extra-max'
-              ? theme === 'dark'
-                ? 0.13
-                : 0.085
-              : theme === 'dark'
-                ? 0.09
-                : 0.055,
-        gridAutoRows: 'minmax(232px, auto)',
-      }) as CSSProperties,
+  const bentoStyle = useMemo<CSSProperties>(
+    () => ({
+      ...getMagicBentoThemeVars(theme, visualEffort, 22),
+      gridAutoRows: 'minmax(256px, auto)',
+    }),
     [theme, visualEffort],
   );
 
   return (
-    <section className="results-stage" aria-label="Sentiment analysis results">
-      <div className="results-toolbar">
-        <div className="results-toolbar__left">
-          <span className="mono">{run.prediction.model_display_name}</span>
-          <span aria-hidden="true">·</span>
-          <span className="mono">{run.timestamp}</span>
+    <section
+      className={`results-stage${animateCards ? ' results-stage--animate' : ''}`}
+      aria-label="Sentiment analysis results"
+    >
+      <header className="studio-masthead">
+        <div className="studio-masthead__left">
+          <div className="studio-masthead__kicker">
+            <span className="studio-live-dot" aria-hidden="true" />
+            <span>{run.prediction.model_display_name}</span>
+            <span className="studio-sep" aria-hidden="true">/</span>
+            <span className="mono">{run.prediction.device.toUpperCase()}</span>
+            <span className="studio-sep" aria-hidden="true">/</span>
+            <span className="mono">{run.timestamp}</span>
+          </div>
+          <h1 className="studio-masthead__title">Sentiment Analysis Report</h1>
         </div>
 
         <div className="results-toolbar__actions">
           {canOpenComparison ? (
-            <button
-              type="button"
-              className="studio-btn"
-              onClick={onOpenComparison}
-            >
+            <button type="button" className="studio-btn" onClick={onOpenComparison}>
               <BarChart3 size={14} strokeWidth={1.9} aria-hidden="true" />
               <span>Compare ({compareCount})</span>
             </button>
@@ -185,31 +199,33 @@ export function ResultsBentoView({
             <span>New Analysis</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      <MagicBento
-        key={run.id}
-        className="studio-bento"
-        items={items}
-        columns={3}
-        rowHeight={232}
-        gap={14}
-        radius={20}
-        theme={theme}
-        glowColor={glowColor}
-        textAutoHide={false}
-        enableBorderGlow={!reducedMotion}
-        enableSpotlight={!reducedMotion && !coarse}
-        spotlightRadius={effortConfig.spotlightRadius}
-        enableStars={!reducedMotion && !coarse && effortConfig.enableStars}
-        particleCount={effortConfig.particleCount}
-        enableTilt={!reducedMotion && !coarse && effortConfig.enableTilt}
-        enableMagnetism={!reducedMotion && !coarse && effortConfig.enableMagnetism}
-        clickEffect={!reducedMotion}
-        intro={!reducedMotion}
-        disableAnimations={reducedMotion}
-        style={bentoStyle}
-      />
+      <div className="studio-bento-host" data-sweep={animateCards ? 'active' : undefined}>
+        <MagicBento
+          key={reducedMotion ? 'rm' : 'm'}
+          className="studio-bento"
+          items={items}
+          columns={5}
+          rowHeight={256}
+          gap={16}
+          radius={22}
+          theme={theme}
+          glowColor={glowColor}
+          textAutoHide={false}
+          enableBorderGlow={!reducedMotion && !coarse}
+          enableSpotlight={!reducedMotion && !coarse}
+          spotlightRadius={effortConfig.spotlightRadius}
+          enableStars={!reducedMotion && !coarse && effortConfig.enableStars}
+          particleCount={effortConfig.particleCount}
+          enableTilt={!reducedMotion && !coarse && effortConfig.enableTilt}
+          enableMagnetism={!reducedMotion && !coarse && effortConfig.enableMagnetism}
+          clickEffect={!reducedMotion && !coarse}
+          intro={animateCards}
+          disableAnimations={reducedMotion}
+          style={bentoStyle}
+        />
+      </div>
     </section>
   );
 }

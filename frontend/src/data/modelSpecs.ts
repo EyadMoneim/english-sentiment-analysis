@@ -123,11 +123,11 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
   },
   {
     id: 'albert-base-v2',
-    displayName: 'ALBERT-base-v2',
+    displayName: 'ALBERT Base v2',
     owner: 'Hatem',
     type: 'transformer',
     baseCheckpoint: 'albert-base-v2',
-    status: 'planned',
+    status: 'active',
   },
   {
     id: 'deberta-v3-small',

@@ -28,6 +28,7 @@ export function useTheme() {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
+    root.classList.toggle('dark', theme === 'dark');
     root.style.colorScheme = theme;
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');

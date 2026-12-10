@@ -1,46 +1,83 @@
-import { Cpu } from 'lucide-react';
+import { Cpu, Flame, Zap } from 'lucide-react';
 import type { PredictResponse } from '../../../types/sentiment';
+import { AnimatedNumber } from '../../motion/AnimatedNumber';
+import { TelemetryPulseScale } from '../../visuals/StudioCharts';
 
 interface LatencyCardProps {
   prediction: PredictResponse;
+  animate?: boolean;
+  animationKey?: string | number;
 }
 
-export function LatencyCard({ prediction }: LatencyCardProps) {
+export function LatencyCard({ prediction, animate = true, animationKey }: LatencyCardProps) {
   const isCached = prediction.model_load_time_ms === 0;
-  const loadDisplay = isCached ? 'Cached (0.0 ms)' : `${prediction.model_load_time_ms.toFixed(1)} ms`;
+  const deviceLabel = prediction.device.toUpperCase();
 
   return (
-    <div className="bento-card">
+    <div className="bento-card studio-telemetry">
       <div className="bento-card__top">
-        <span className="bento-card__label">Inference Telemetry</span>
-        <span className="tag-pill">
-          <Cpu size={11} strokeWidth={1.9} aria-hidden="true" />
-          <span>{prediction.device.toUpperCase()}</span>
+        <span className="studio-card-heading">Inference telemetry</span>
+        <span className="studio-device-inline mono">
+          <Cpu size={12} strokeWidth={1.9} aria-hidden="true" />
+          <span>{deviceLabel}</span>
         </span>
       </div>
 
-      <div>
-        <div className="kpi-hero">
-          {prediction.inference_time_ms.toFixed(2)}
-          <span className="kpi-hero__unit">ms</span>
+      <div className="studio-telemetry__hero">
+        <div>
+          <div className="studio-big-num mono">
+            <AnimatedNumber
+              value={prediction.inference_time_ms}
+              format={(n) => n.toFixed(2)}
+              animate={animate}
+              animationKey={animationKey}
+              durationMs={640}
+              delayMs={160}
+            />
+            <span className="studio-big-num__unit">ms</span>
+          </div>
+          <span className="studio-sub-caption">Forward-pass execution time</span>
         </div>
-        <div className="verdict-kpi__sub">Backend forward-pass latency</div>
+
+        <TelemetryPulseScale
+          inferenceMs={prediction.inference_time_ms}
+          animate={animate}
+          animationKey={animationKey}
+        />
       </div>
 
-      <dl className="meta-kv-list">
-        <div className="meta-kv">
-          <dt>Model load</dt>
-          <dd>{loadDisplay}</dd>
+      <div className="studio-telemetry__split">
+        <div className="studio-telemetry__cell">
+          <span className="studio-kv-label">Model load time</span>
+          <span className="studio-kv-val mono">
+            {isCached ? (
+              <span className="studio-state-tag studio-state-tag--warm">
+                <Zap size={11} strokeWidth={2.2} aria-hidden="true" />
+                <span>0.0 ms</span>
+              </span>
+            ) : (
+              <span className="studio-state-tag studio-state-tag--cold">
+                <Flame size={11} strokeWidth={2.2} aria-hidden="true" />
+                <AnimatedNumber
+                  value={prediction.model_load_time_ms}
+                  format={(n) => `${n.toFixed(1)} ms`}
+                  animate={animate}
+                  animationKey={animationKey}
+                  durationMs={620}
+                  delayMs={240}
+                />
+              </span>
+            )}
+          </span>
         </div>
-        <div className="meta-kv">
-          <dt>Execution</dt>
-          <dd>{isCached ? 'Warm cache' : 'Cold load'}</dd>
+
+        <div className="studio-telemetry__cell">
+          <span className="studio-kv-label">Execution state</span>
+          <span className="studio-kv-val">
+            {isCached ? 'Warm resident cache' : 'Cold weight load'}
+          </span>
         </div>
-        <div className="meta-kv">
-          <dt>Compute device</dt>
-          <dd>{prediction.device.toUpperCase()}</dd>
-        </div>
-      </dl>
+      </div>
     </div>
   );
 }

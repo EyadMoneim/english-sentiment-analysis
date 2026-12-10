@@ -352,6 +352,10 @@ export default function App() {
         {workspace === 'compare' ? (
           <ComparisonView
             runs={comparedRuns}
+            backendModels={models}
+            theme={theme}
+            visualEffort={visualEffort}
+            reducedMotion={reducedMotion}
             onBackToAnalysis={handleBackFromComparison}
             onOpenSidebar={() => setSidebarOpen(true)}
             onInspectRun={handleSelectRunFromSidebar}
@@ -371,6 +375,7 @@ export default function App() {
         ) : phase === 'results' && activeRun ? (
           <ResultsBentoView
             run={activeRun}
+            backendModels={models}
             theme={theme}
             visualEffort={visualEffort}
             reducedMotion={reducedMotion}

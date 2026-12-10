@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     inference_device: Literal["auto", "cuda", "cpu"] = "auto"
     max_loaded_models: int = Field(default=1, ge=1)
     default_model_id: str = "distilbert"
-    enabled_model_ids: str = "distilbert,roberta-base,electra-small,deberta-v3-small"
+    enabled_model_ids: str = "distilbert,roberta-base,electra-small,deberta-v3-small,albert-base-v2"
 
     hf_hub_offline: int = 1
     transformers_offline: int = 1
@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     roberta_base_max_length: int = Field(default=128, ge=8, le=512)
     electra_small_max_length: int = Field(default=256, ge=8, le=512)
     deberta_v3_small_max_length: int = Field(default=256, ge=8, le=512)
+    albert_base_v2_max_length: int = Field(default=256, ge=8, le=512)
 
     @staticmethod
     def _parse_string_list(raw: str) -> list[str]:
@@ -88,6 +89,8 @@ class Settings(BaseSettings):
             return self.electra_small_max_length
         if model_id == "deberta-v3-small":
             return self.deberta_v3_small_max_length
+        if model_id == "albert-base-v2":
+            return self.albert_base_v2_max_length
         return self.default_max_length
 
     def resolve_path(self, raw_path: str) -> Path:

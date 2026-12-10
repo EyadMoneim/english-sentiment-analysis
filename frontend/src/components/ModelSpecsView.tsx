@@ -1,6 +1,13 @@
+import { useMemo } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Cpu, Database, HardDrive, Layers } from 'lucide-react';
 import { DISTILBERT_EVAL, TEAM_MODEL_REGISTRY } from '../data/modelSpecs';
 import type { ModelInfo } from '../types/sentiment';
+import { EChartsBudgetRadialChart } from './evilcharts/blocks/budget-echarts-radial-chart';
+import { EChartsMarketSharePieChart } from './evilcharts/blocks/market-share-echarts-pie-chart';
+import {
+  buildConfusionMatrixPie,
+  buildVerifiedEvalBudgets,
+} from './evilcharts/sentimentChartData';
 
 function pct(value: number): string {
   return `${(value * 100).toFixed(2)}%`;
@@ -11,10 +18,11 @@ interface ModelSpecsViewProps {
 }
 
 export function ModelSpecsView({ backendModels = [] }: ModelSpecsViewProps) {
-  const { testMetrics, confusionMatrix, dataset, hardware, epochs } = DISTILBERT_EVAL;
-  const totalTest =
-    confusionMatrix.tn + confusionMatrix.fp + confusionMatrix.fn + confusionMatrix.tp;
+  const { confusionMatrix, dataset, hardware, epochs } = DISTILBERT_EVAL;
   const backendById = new Map(backendModels.map((item) => [item.id, item]));
+
+  const evalBudgets = useMemo(() => buildVerifiedEvalBudgets(DISTILBERT_EVAL), []);
+  const confusionPie = useMemo(() => buildConfusionMatrixPie(DISTILBERT_EVAL), []);
 
   return (
     <div className="specs-layout">
@@ -42,28 +50,26 @@ export function ModelSpecsView({ backendModels = [] }: ModelSpecsViewProps) {
           </div>
         </div>
 
-        <dl className="kpi-strip" aria-label="Verified test metrics">
-          <div className="kpi-cell">
-            <dt>Test Accuracy</dt>
-            <dd>{pct(testMetrics.accuracy)}</dd>
+        {/* Verified Benchmark Metrics rendered with EvilCharts Budget Radial Gauges */}
+        <div className="specs-eval-gauges" aria-label="Verified test metrics">
+          <EChartsBudgetRadialChart
+            items={evalBudgets}
+            gaugeSize={88}
+            barSize={9}
+            showBreakdown={false}
+          />
+          <div className="specs-eval-foot mono">
+            <span>
+              Avg GPU Latency: <strong style={{ color: 'var(--text-primary)' }}>{hardware.avgInferenceMs.toFixed(2)} ms</strong>
+            </span>
+            <span>
+              Throughput: <strong style={{ color: 'var(--text-primary)' }}>{hardware.throughputPerSec.toFixed(1)} reviews/s</strong>
+            </span>
+            <span>
+              Macro F1: <strong style={{ color: 'var(--accent-purple-ink)' }}>{pct(DISTILBERT_EVAL.testMetrics.macroF1)}</strong>
+            </span>
           </div>
-          <div className="kpi-cell">
-            <dt>Test F1 Score</dt>
-            <dd>{pct(testMetrics.f1)}</dd>
-          </div>
-          <div className="kpi-cell">
-            <dt>Precision</dt>
-            <dd>{pct(testMetrics.precision)}</dd>
-          </div>
-          <div className="kpi-cell">
-            <dt>Recall</dt>
-            <dd>{pct(testMetrics.recall)}</dd>
-          </div>
-          <div className="kpi-cell">
-            <dt>Avg Latency</dt>
-            <dd>{hardware.avgInferenceMs.toFixed(2)} ms</dd>
-          </div>
-        </dl>
+        </div>
       </section>
 
       <div className="specs-columns">
@@ -72,7 +78,7 @@ export function ModelSpecsView({ backendModels = [] }: ModelSpecsViewProps) {
             Test Confusion Matrix
           </h2>
           <p className="section-caption">
-            {totalTest.toLocaleString()} held-out movie reviews scored at 128-token cutoff.
+            {confusionPie.total.toLocaleString()} held-out movie reviews scored at 128-token cutoff.
           </p>
 
           <div className="matrix-grid" role="table" aria-label="Confusion matrix">
@@ -109,6 +115,18 @@ export function ModelSpecsView({ backendModels = [] }: ModelSpecsViewProps) {
               <span className="matrix-num">{confusionMatrix.tp.toLocaleString()}</span>
               <span className="matrix-tag">True Positive</span>
             </div>
+          </div>
+
+          {/* EvilCharts Market Share Pie Chart for Verified Test Outcome Breakdown */}
+          <div className="specs-confusion-pie">
+            <EChartsMarketSharePieChart
+              slices={confusionPie.slices}
+              centerValue={confusionPie.total.toLocaleString()}
+              centerLabel="Test reviews"
+              centerAccent="purple"
+              layout="stacked"
+              legendColumns={2}
+            />
           </div>
 
           <div className="epochs-block">

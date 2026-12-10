@@ -1,0 +1,876 @@
+/* ============================================================================
+   EvilCharts Vanilla CSS Bridge & Sentiment Studio Chart Layouts
+   Maps EvilCharts' internal theme probes, tooltips, legends, and containers
+   directly to Sentiment Studio's CSS custom properties — zero Tailwind CSS.
+   ============================================================================ */
+
+/* ---------- 1. Scoped Structural & Token Bridge Inside [data-chart] ---------- */
+[data-chart] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+}
+
+/* Theme probe tokens read by echarts-chart.tsx -> resolveColors() */
+[data-chart] .text-foreground,
+[data-chart] .text-primary {
+  color: var(--text-primary);
+}
+
+[data-chart] .text-muted-foreground {
+  color: var(--text-tertiary);
+}
+
+[data-chart] .text-border {
+  color: var(--border-default);
+}
+
+[data-chart] .text-background {
+  color: var(--bg-surface);
+}
+
+/* Layout utilities used internally by EChartsRadialChart, EChartsPieChart,
+   echarts-tooltip.tsx, and echarts-legend.tsx */
+[data-chart] .relative {
+  position: relative;
+}
+
+[data-chart] .absolute {
+  position: absolute;
+}
+
+[data-chart] .inset-0 {
+  inset: 0;
+}
+
+[data-chart] .inset-x-4 {
+  left: 16px;
+  right: 16px;
+}
+
+[data-chart] .top-1\/2 {
+  top: 50%;
+}
+
+[data-chart] .-translate-y-1\/2 {
+  transform: translateY(-50%);
+}
+
+[data-chart] .z-0 {
+  z-index: 0;
+}
+
+[data-chart] .z-10 {
+  z-index: 10;
+}
+
+[data-chart] .z-20 {
+  z-index: 20;
+}
+
+[data-chart] .flex {
+  display: flex;
+}
+
+[data-chart] .flex-col {
+  flex-direction: column;
+}
+
+[data-chart] .flex-1 {
+  flex: 1 1 0%;
+}
+
+[data-chart] .flex-wrap {
+  flex-wrap: wrap;
+}
+
+[data-chart] .shrink-0 {
+  flex-shrink: 0;
+}
+
+[data-chart] .grid {
+  display: grid;
+}
+
+[data-chart] .items-center {
+  align-items: center;
+}
+
+[data-chart] .items-start {
+  align-items: flex-start;
+}
+
+[data-chart] .justify-center {
+  justify-content: center;
+}
+
+[data-chart] .justify-between {
+  justify-content: space-between;
+}
+
+[data-chart] .justify-start {
+  justify-content: flex-start;
+}
+
+[data-chart] .justify-end {
+  justify-content: flex-end;
+}
+
+[data-chart] .h-full {
+  height: 100%;
+}
+
+[data-chart] .w-full {
+  width: 100%;
+}
+
+[data-chart] .min-h-0 {
+  min-height: 0;
+}
+
+[data-chart] .min-w-32 {
+  min-width: 132px;
+}
+
+[data-chart] .gap-1\.5 {
+  gap: 6px;
+}
+
+[data-chart] .gap-2 {
+  gap: 8px;
+}
+
+[data-chart] .gap-3 {
+  gap: 12px;
+}
+
+[data-chart] .gap-4 {
+  gap: 16px;
+}
+
+[data-chart] .px-2 {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+[data-chart] .px-2\.5 {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+[data-chart] .px-4 {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+[data-chart] .py-0\.5 {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+[data-chart] .py-1\.5 {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+[data-chart] .py-2 {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+[data-chart] .p-\[1\.5px\] {
+  padding: 1.5px;
+}
+
+[data-chart] .h-1 {
+  height: 4px;
+}
+
+[data-chart] .h-2 {
+  height: 8px;
+}
+
+[data-chart] .h-2\.5 {
+  height: 10px;
+}
+
+[data-chart] .h-3 {
+  height: 12px;
+}
+
+[data-chart] .w-1 {
+  width: 4px;
+}
+
+[data-chart] .w-2 {
+  width: 8px;
+}
+
+[data-chart] .w-2\.5 {
+  width: 10px;
+}
+
+[data-chart] .w-3 {
+  width: 12px;
+}
+
+[data-chart] .text-xs {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+[data-chart] .text-sm {
+  font-size: 13px;
+}
+
+[data-chart] .font-mono {
+  font-family: var(--font-mono);
+}
+
+[data-chart] .font-medium {
+  font-weight: 500;
+}
+
+[data-chart] .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-chart] .leading-none {
+  line-height: 1;
+}
+
+[data-chart] .select-none {
+  user-select: none;
+}
+
+[data-chart] .cursor-pointer {
+  cursor: pointer;
+}
+
+[data-chart] .pointer-events-none {
+  pointer-events: none;
+}
+
+[data-chart] .pointer-events-auto {
+  pointer-events: auto;
+}
+
+[data-chart] .transition-opacity {
+  transition: opacity 160ms ease;
+}
+
+[data-chart] .opacity-30 {
+  opacity: 0.3;
+}
+
+/* Tooltip surface & roundness */
+[data-chart] .border {
+  border: 1px solid var(--border-default);
+}
+
+[data-chart] .border-border {
+  border-color: var(--border-default);
+}
+
+[data-chart] .border-border\/50 {
+  border-color: var(--border-default);
+}
+
+[data-chart] .border-t-primary {
+  border-top-color: var(--accent-purple);
+}
+
+[data-chart] .bg-background {
+  background: var(--bg-elevated);
+}
+
+[data-chart] .bg-background\/50 {
+  background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+}
+
+[data-chart] .backdrop-blur-md {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+[data-chart] .shadow-xl {
+  box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='light'] [data-chart] .shadow-xl {
+  box-shadow: 0 12px 28px -10px rgba(17, 17, 22, 0.16);
+}
+
+[data-chart] .rounded-sm {
+  border-radius: 6px;
+}
+
+[data-chart] .rounded-md {
+  border-radius: 8px;
+}
+
+[data-chart] .rounded-lg {
+  border-radius: 10px;
+}
+
+[data-chart] .rounded-xl {
+  border-radius: 12px;
+}
+
+[data-chart] .rounded-full {
+  border-radius: 9999px;
+}
+
+[data-chart] .rounded-\[2px\] {
+  border-radius: 2px;
+}
+
+[data-chart] .rounded-\[3px\] {
+  border-radius: 3px;
+}
+
+[data-chart] .animate-spin {
+  animation: ec-spin 800ms linear infinite;
+}
+
+@keyframes ec-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 2. Sentiment Studio EvilCharts Presentation Wrappers ---------- */
+
+/* Verdict Radial Gauge inside VerdictCard */
+.ec-verdict-gauge {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  flex: none;
+}
+
+.ec-verdict-gauge__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.ec-verdict-gauge__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.ec-verdict-gauge__label {
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  letter-spacing: 0.02em;
+}
+
+/* Market Share Donut Block (Probability Split, Polarity Split, Confusion Breakdown) */
+.ec-pie-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ec-pie-block--horizontal {
+  display: grid;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+
+.ec-pie-block--compact {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+
+.ec-pie-block__stage {
+  position: relative;
+  width: 100%;
+  height: 196px;
+  min-height: 0;
+}
+
+.ec-pie-block--horizontal .ec-pie-block__stage {
+  height: 184px;
+}
+
+.ec-pie-block--compact .ec-pie-block__stage {
+  width: 82px;
+  height: 82px;
+  flex: none;
+}
+
+.ec-pie-block__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  padding: 0 18px;
+}
+
+.ec-pie-block--compact .ec-pie-block__center {
+  padding: 0 6px;
+}
+
+.ec-pie-block__center-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--text-primary);
+}
+
+.ec-pie-block__center-val--purple {
+  color: var(--accent-purple-ink);
+}
+
+.ec-pie-block--compact .ec-pie-block__center-val {
+  font-size: 0.95rem;
+}
+
+.ec-pie-block__center-label {
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  line-height: 1.2;
+}
+
+.ec-pie-block--compact .ec-pie-block__center-label {
+  font-size: 9px;
+}
+
+.ec-pie-block__legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ec-pie-block__legend--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ec-pie-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--studio-well);
+  color: var(--text-primary);
+  text-align: left;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    opacity 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.ec-pie-block--compact .ec-pie-legend-row {
+  padding: 5px 8px;
+  font-size: 11.5px;
+  border-radius: 8px;
+}
+
+.ec-pie-legend-row:hover {
+  border-color: var(--border-default);
+  background: var(--bg-interactive);
+}
+
+.ec-pie-legend-row.is-selected {
+  border-color: var(--accent-purple-border);
+  background: var(--accent-purple-soft);
+}
+
+.ec-pie-legend-row.is-dimmed {
+  opacity: 0.42;
+}
+
+.ec-pie-legend-row__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.ec-pie-legend-row__meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.ec-pie-legend-row__label {
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ec-pie-legend-row__sub {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+}
+
+.ec-pie-legend-row__val {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex: none;
+}
+
+/* Budget Radial Chart Block (Token Budget & Verified Benchmark Gauges) */
+.ec-budget-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ec-budget-gauges {
+  display: grid;
+  grid-template-columns: repeat(var(--ec-gauge-cols, 3), minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.ec-budget-gauges--single {
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+
+.ec-budget-gauge-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ec-budget-gauge-ring {
+  position: relative;
+  width: var(--ec-gauge-size, 84px);
+  height: var(--ec-gauge-size, 84px);
+  max-width: 100%;
+}
+
+.ec-budget-gauge-ring__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ec-budget-gauge-ring__pct {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.ec-budget-gauges--single .ec-budget-gauge-ring__pct {
+  font-size: 1.05rem;
+}
+
+.ec-budget-gauge-ring__sub {
+  font-size: 9.5px;
+  color: var(--text-tertiary);
+  margin-top: 1px;
+}
+
+.ec-budget-gauge-tile__label {
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ec-budget-gauge-tile__cap {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+.ec-budget-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ec-budget-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  background: transparent;
+}
+
+.ec-budget-row:nth-child(odd) {
+  background: var(--studio-well);
+}
+
+.ec-budget-row__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+  flex: none;
+}
+
+.ec-budget-row__pct {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 36px;
+}
+
+.ec-budget-row__label {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ec-budget-row__badge {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+  flex: none;
+}
+
+.ec-budget-row__right {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  flex: none;
+}
+
+/* Concentric Multi-Ring Confidence Radial Comparison */
+.ec-radial-compare {
+  display: grid;
+  grid-template-columns: minmax(190px, 230px) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  flex: 1 1 auto;
+}
+
+.ec-radial-compare__stage {
+  position: relative;
+  width: 100%;
+  height: 224px;
+}
+
+.ec-radial-compare__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.ec-radial-compare__center-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--accent-purple-ink);
+}
+
+.ec-radial-compare__center-sub {
+  font-size: 9.5px;
+  color: var(--text-tertiary);
+  margin-top: 2px;
+}
+
+.ec-radial-compare__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ec-radial-compare__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--studio-well);
+  transition:
+    opacity 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.ec-radial-compare__row.is-selected {
+  border-color: var(--accent-purple-border);
+  background: var(--accent-purple-soft);
+}
+
+.ec-radial-compare__row.is-dimmed {
+  opacity: 0.4;
+}
+
+.ec-radial-compare__ring-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.ec-radial-compare__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.ec-radial-compare__title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ec-radial-compare__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.ec-radial-compare__val {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex: none;
+}
+
+/* Model Specs EvilCharts Sections */
+.specs-eval-gauges {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.specs-eval-foot {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.specs-confusion-pie {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Responsive adjustments */
+@media (max-width: 720px) {
+  .ec-pie-block--horizontal,
+  .ec-radial-compare {
+    grid-template-columns: 1fr;
+  }
+
+  .ec-pie-block--horizontal .ec-pie-block__stage {
+    height: 176px;
+  }
+
+  .ec-radial-compare__stage {
+    height: 200px;
+  }
+
+  .ec-budget-gauges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ec-budget-gauges--single {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .ec-verdict-gauge {
+    width: 100px;
+    height: 100px;
+  }
+}
