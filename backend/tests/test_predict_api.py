@@ -64,7 +64,7 @@ def test_predict_rejects_invalid_review_inputs(
     assert isolated_app_client.app.state.model_manager.is_loaded is False
 
 
-@pytest.mark.parametrize("bad_model_id", ["bert-base", "roberta-base", ""])
+@pytest.mark.parametrize("bad_model_id", ["bert-base", "albert-base-v2", ""])
 def test_predict_rejects_unsupported_model_id(
     isolated_app_client: TestClient,
     bad_model_id: str,
@@ -75,6 +75,7 @@ def test_predict_rejects_unsupported_model_id(
     )
     assert response.status_code == 400
     assert "distilbert" in response.json()["detail"].lower()
+    assert "roberta-base" in response.json()["detail"].lower()
     assert isolated_app_client.app.state.model_manager.is_loaded is False
 
 

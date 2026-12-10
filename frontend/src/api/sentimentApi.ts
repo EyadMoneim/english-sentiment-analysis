@@ -1,6 +1,11 @@
 /// <reference types="vite/client" />
 
-import type { HealthResponse, PredictRequest, PredictResponse } from '../types/sentiment';
+import type {
+  HealthResponse,
+  ModelsResponse,
+  PredictRequest,
+  PredictResponse,
+} from '../types/sentiment';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
 
@@ -21,6 +26,11 @@ export class ApiRequestError extends Error {
 interface ValidationErrorItem {
   msg?: string;
   loc?: Array<string | number>;
+}
+
+function isAbortError(error: unknown, signal?: AbortSignal | null): boolean {
+  if (signal?.aborted) return true;
+  return error instanceof DOMException && error.name === 'AbortError';
 }
 
 function extractErrorMessage(payload: unknown, fallback: string): string {
@@ -58,7 +68,10 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
         ...init?.headers,
       },
     });
-  } catch {
+  } catch (err) {
+    if (isAbortError(err, init?.signal)) {
+      throw err;
+    }
     throw new ApiRequestError(
       `Cannot reach the local backend at ${API_BASE_URL}. Confirm the FastAPI server is running on localhost:8000.`,
     );
@@ -86,13 +99,21 @@ export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   });
 }
 
+export function fetchModels(signal?: AbortSignal): Promise<ModelsResponse> {
+  return requestJson<ModelsResponse>('/api/models', {
+    method: 'GET',
+    signal,
+  });
+}
+
 export function predictSentiment(
   text: string,
+  modelId = 'distilbert',
   signal?: AbortSignal,
 ): Promise<PredictResponse> {
   const payload: PredictRequest = {
     text,
-    model_id: 'distilbert',
+    model_id: modelId,
   };
 
   return requestJson<PredictResponse>('/api/predict', {

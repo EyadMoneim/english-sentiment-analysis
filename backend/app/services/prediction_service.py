@@ -1,4 +1,4 @@
-"""Single-model local DistilBERT sentiment prediction service."""
+"""Registry-driven local Transformer sentiment prediction service."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 import torch
 
-from app.core.model_manager import DistilBertModelManager
+from app.core.model_manager import LocalModelManager
 from app.schemas.sentiment import PredictResponse, SentimentProbabilities
 
 # Standard HTML tags stripped safely without touching '<3' or '< than 30 ...',
@@ -42,9 +42,9 @@ def clean_review_text(text: str) -> str:
 
 
 class PredictionService:
-    """Runs local offline sentiment inference using DistilBertModelManager."""
+    """Runs local offline sentiment inference using LocalModelManager."""
 
-    def __init__(self, model_manager: DistilBertModelManager) -> None:
+    def __init__(self, model_manager: LocalModelManager) -> None:
         self.model_manager = model_manager
 
     def predict(self, text: str, model_id: str | None = None) -> PredictResponse:
@@ -69,7 +69,7 @@ class PredictionService:
                 "Review text is empty after removing HTML tags and extra whitespace."
             )
 
-        max_length = settings.distilbert_max_length
+        max_length = settings.get_model_max_length(target_model_id)
 
         with self.model_manager.lock:
             bundle, model_load_time_ms = self.model_manager.get_or_load(target_model_id)
@@ -95,7 +95,7 @@ class PredictionService:
                 return_token_type_ids=False,
                 return_tensors="pt",
             )
-            # Defensive guard: DistilBERT does not accept token_type_ids.
+            # Defensive guard: DistilBERT and RoBERTa do not use token_type_ids.
             encoded.pop("token_type_ids", None)
             token_count = int(encoded["input_ids"].shape[1])
 

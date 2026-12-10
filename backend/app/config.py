@@ -35,27 +35,54 @@ class Settings(BaseSettings):
     inference_device: Literal["auto", "cuda", "cpu"] = "auto"
     max_loaded_models: int = Field(default=1, ge=1)
     default_model_id: str = "distilbert"
+    enabled_model_ids: str = "distilbert,roberta-base"
 
     hf_hub_offline: int = 1
     transformers_offline: int = 1
 
     max_review_chars: int = Field(default=10000, ge=1)
+    default_max_length: int = Field(default=128, ge=8, le=512)
     distilbert_max_length: int = Field(default=128, ge=8, le=512)
+    roberta_base_max_length: int = Field(default=128, ge=8, le=512)
 
-    @property
-    def cors_origin_list(self) -> list[str]:
-        """Parse comma-separated or JSON-array CORS origins."""
-        raw = self.cors_origins.strip()
-        if not raw:
+    @staticmethod
+    def _parse_string_list(raw: str) -> list[str]:
+        cleaned = raw.strip()
+        if not cleaned:
             return []
-        if raw.startswith("["):
+        if cleaned.startswith("["):
             try:
-                parsed = json.loads(raw)
+                parsed = json.loads(cleaned)
                 if isinstance(parsed, list):
                     return [str(item).strip() for item in parsed if str(item).strip()]
             except json.JSONDecodeError:
                 pass
-        return [origin.strip() for origin in raw.split(",") if origin.strip()]
+        return [item.strip() for item in cleaned.split(",") if item.strip()]
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Parse comma-separated or JSON-array CORS origins."""
+        return self._parse_string_list(self.cors_origins)
+
+    @property
+    def enabled_model_id_list(self) -> list[str]:
+        """Return deduplicated enabled local model IDs, ensuring default_model_id is included."""
+        parsed = self._parse_string_list(self.enabled_model_ids)
+        ordered: list[str] = []
+        for model_id in parsed:
+            if model_id not in ordered:
+                ordered.append(model_id)
+        if self.default_model_id and self.default_model_id not in ordered:
+            ordered.insert(0, self.default_model_id)
+        return ordered
+
+    def get_model_max_length(self, model_id: str) -> int:
+        """Return configured maximum token sequence length for a given model ID."""
+        if model_id == "distilbert":
+            return self.distilbert_max_length
+        if model_id == "roberta-base":
+            return self.roberta_base_max_length
+        return self.default_max_length
 
     def resolve_path(self, raw_path: str) -> Path:
         """Resolve a path relative to the repository root when not absolute."""
@@ -82,14 +109,16 @@ class ModelRegistryEntry:
     model_type: str
     owner: str
     local_path: Path
+    pretrained_name: str | None = None
+    notebook_path: str | None = None
 
 
 def enforce_offline_env(settings: Settings) -> None:
     """Ensure Hugging Face offline environment variables are set before loading."""
     if settings.hf_hub_offline:
-        os.environ.setdefault("HF_HUB_OFFLINE", "1")
+        os.environ["HF_HUB_OFFLINE"] = "1"
     if settings.transformers_offline:
-        os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+        os.environ["TRANSFORMERS_OFFLINE"] = "1"
 
 
 def _resolve_registry_local_path(settings: Settings, raw_local_path: str) -> Path:
@@ -107,8 +136,8 @@ def _resolve_registry_local_path(settings: Settings, raw_local_path: str) -> Pat
     return (PROJECT_ROOT / entry_path).resolve()
 
 
-def load_model_registry_entry(settings: Settings, model_id: str) -> ModelRegistryEntry:
-    """Read a model definition from config/models_registry.json without modifying it."""
+def load_model_registry(settings: Settings) -> list[ModelRegistryEntry]:
+    """Read all model definitions from config/models_registry.json without modifying it."""
     registry_path = settings.registry_file
     if not registry_path.is_file():
         raise RuntimeError(f"Model registry file not found at '{registry_path}'.")
@@ -122,22 +151,41 @@ def load_model_registry_entry(settings: Settings, model_id: str) -> ModelRegistr
     if not isinstance(models, list):
         raise RuntimeError(f"Model registry '{registry_path}' is missing a valid 'models' list.")
 
+    entries: list[ModelRegistryEntry] = []
     for entry in models:
-        if isinstance(entry, dict) and entry.get("id") == model_id:
-            raw_local_path = entry.get("local_path")
-            if not isinstance(raw_local_path, str) or not raw_local_path.strip():
-                raise RuntimeError(
-                    f"Model '{model_id}' in '{registry_path}' is missing a valid 'local_path'."
-                )
-            return ModelRegistryEntry(
-                id=model_id,
+        if not isinstance(entry, dict):
+            continue
+        model_id = entry.get("id")
+        raw_local_path = entry.get("local_path")
+        if not isinstance(model_id, str) or not model_id.strip():
+            continue
+        if not isinstance(raw_local_path, str) or not raw_local_path.strip():
+            raise RuntimeError(
+                f"Model '{model_id}' in '{registry_path}' is missing a valid 'local_path'."
+            )
+        raw_pretrained = entry.get("pretrained_name")
+        raw_notebook = entry.get("notebook_path")
+        entries.append(
+            ModelRegistryEntry(
+                id=model_id.strip(),
                 display_name=str(entry.get("display_name") or model_id),
                 model_type=str(entry.get("type") or "transformer"),
                 owner=str(entry.get("owner") or ""),
                 local_path=_resolve_registry_local_path(settings, raw_local_path),
+                pretrained_name=str(raw_pretrained) if raw_pretrained is not None else None,
+                notebook_path=str(raw_notebook) if raw_notebook is not None else None,
             )
+        )
 
-    raise RuntimeError(f"Model '{model_id}' was not found in '{registry_path}'.")
+    return entries
+
+
+def load_model_registry_entry(settings: Settings, model_id: str) -> ModelRegistryEntry:
+    """Read a single model definition from config/models_registry.json without modifying it."""
+    for entry in load_model_registry(settings):
+        if entry.id == model_id:
+            return entry
+    raise RuntimeError(f"Model '{model_id}' was not found in '{settings.registry_file}'.")
 
 
 @lru_cache(maxsize=1)

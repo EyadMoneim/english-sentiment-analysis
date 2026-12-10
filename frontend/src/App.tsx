@@ -1,365 +1,440 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { API_BASE_URL, ApiRequestError, fetchHealth, predictSentiment } from './api/sentimentApi';
-import type { HealthResponse, PredictResponse } from './types/sentiment';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ApiRequestError, predictSentiment } from './api/sentimentApi';
+import { MinimalChrome } from './components/MinimalChrome';
+import { ModelSpecsModal } from './components/ModelSpecsModal';
+import { PromptDock } from './components/prompt/PromptDock';
+import { ResultsBentoView } from './components/results/ResultsBentoView';
+import { ComparisonView } from './components/sidebar/ComparisonView';
+import { SessionSidebar } from './components/sidebar/SessionSidebar';
+import { IdleOrb, type IdleOrbHandle } from './components/thinking/IdleOrb';
+import { ThinkingStage } from './components/thinking/ThinkingStage';
+import { TEAM_MODEL_REGISTRY } from './data/modelSpecs';
+import { useBackendHealth } from './hooks/useBackendHealth';
+import { useReducedMotion } from './hooks/useReducedMotion';
+import { useSessionHistory } from './hooks/useSessionHistory';
+import { useTheme } from './hooks/useTheme';
+import {
+  MAX_REVIEW_CHARS,
+  VISUAL_EFFORT_CONFIG,
+  type ActiveWorkspace,
+  type AnalysisPhase,
+  type SessionRunRecord,
+  type VisualEffort,
+} from './types/sentiment';
 
-const MAX_REVIEW_CHARS = 10_000;
-
-const SAMPLE_REVIEWS = {
-  positive:
-    'An extraordinary film with brilliant acting, heartfelt writing, and unforgettable cinematography. Every scene felt purposeful and earned.',
-  negative:
-    'A painfully dull waste of two hours with wooden performances, clumsy pacing, and a completely broken plot that never went anywhere.',
-} as const;
-
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 export default function App() {
+  const { theme, toggleTheme } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const { health, models, healthError, isLoadingHealth, refreshHealth, syncFromPrediction } =
+    useBackendHealth();
+  const {
+    runs,
+    compareIds,
+    addRun,
+    removeRun,
+    clearRuns,
+    toggleCompareId,
+  } = useSessionHistory();
+
+  const [phase, setPhase] = useState<AnalysisPhase>('idle');
+  const [isOrbExiting, setIsOrbExiting] = useState(false);
+  const [workspace, setWorkspace] = useState<ActiveWorkspace>('analyze');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [specsModalOpen, setSpecsModalOpen] = useState(false);
+
   const [reviewText, setReviewText] = useState('');
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthError, setHealthError] = useState<string | null>(null);
-  const [isLoadingHealth, setIsLoadingHealth] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [prediction, setPrediction] = useState<PredictResponse | null>(null);
+  const [selectedModelId, setSelectedModelId] = useState('distilbert');
+  const [visualEffort, setVisualEffort] = useState<VisualEffort>('high');
+  const [activeRun, setActiveRun] = useState<SessionRunRecord | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const runSequenceRef = useRef(0);
+  const idleOrbRef = useRef<IdleOrbHandle | null>(null);
+
   useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadHealth() {
-      setIsLoadingHealth(true);
-      try {
-        const snapshot = await fetchHealth(controller.signal);
-        setHealth(snapshot);
-        setHealthError(null);
-      } catch (err) {
-        if (controller.signal.aborted) {
-          return;
-        }
-        setHealth(null);
-        setHealthError(
-          err instanceof Error ? err.message : 'Unable to reach the local backend service.',
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoadingHealth(false);
-        }
+    if (models.length > 0) {
+      const current = models.find((m) => m.id === selectedModelId);
+      if (current && current.enabled && current.available) {
+        return;
       }
+      const preferredDefault =
+        models.find((m) => m.id === health?.default_model_id && m.enabled && m.available) ??
+        models.find((m) => m.enabled && m.available);
+      if (preferredDefault && preferredDefault.id !== selectedModelId) {
+        setSelectedModelId(preferredDefault.id);
+      }
+      return;
     }
+    if (health?.default_model_id && !selectedModelId) {
+      setSelectedModelId(health.default_model_id);
+    }
+  }, [models, health?.default_model_id, selectedModelId]);
 
-    void loadHealth();
-    return () => controller.abort();
+  const selectedModelName = useMemo(() => {
+    const live = models.find((m) => m.id === selectedModelId);
+    if (live) return live.display_name;
+    const staticEntry = TEAM_MODEL_REGISTRY.find((m) => m.id === selectedModelId);
+    return staticEntry?.displayName ?? selectedModelId;
+  }, [models, selectedModelId]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, []);
 
-  const charCount = reviewText.length;
-  const isOverLimit = charCount > MAX_REVIEW_CHARS;
-  const isEmpty = reviewText.trim().length === 0;
+  const comparedRuns = useMemo(() => {
+    const byId = new Map(runs.map((run) => [run.id, run]));
+    return compareIds
+      .map((id) => byId.get(id))
+      .filter((item): item is SessionRunRecord => Boolean(item));
+  }, [runs, compareIds]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const cancelInFlight = useCallback(() => {
+    runSequenceRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    idleOrbRef.current?.reset();
+    setIsOrbExiting(false);
+    setPhase('idle');
+  }, []);
+
+  const handleNewAnalysis = useCallback(() => {
+    runSequenceRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    idleOrbRef.current?.reset();
+    setIsOrbExiting(false);
     setErrorMessage(null);
-
-    if (isEmpty) {
-      setErrorMessage('Please enter an English movie review before submitting.');
-      return;
-    }
-
-    if (isOverLimit) {
-      setErrorMessage(
-        `Review exceeds the ${MAX_REVIEW_CHARS.toLocaleString()} character limit. Please shorten your review and try again.`,
-      );
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const result = await predictSentiment(reviewText);
-      setPrediction(result);
-      setHealth((prev) =>
-        prev
-          ? {
-              ...prev,
-              status: 'ok',
-              device: result.device,
-              model_available: true,
-              model_loaded: true,
-              loaded_models: [result.model_id],
-              model_error: null,
-            }
-          : prev,
-      );
-      setHealthError(null);
-    } catch (err) {
-      if (err instanceof ApiRequestError) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage('An unexpected error occurred while requesting a prediction.');
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  function handleClear() {
     setReviewText('');
-    setPrediction(null);
-    setErrorMessage(null);
-  }
+    setWorkspace('analyze');
+    setPhase('idle');
+  }, []);
 
-  function handleSampleFill(kind: keyof typeof SAMPLE_REVIEWS) {
-    setReviewText(SAMPLE_REVIEWS[kind]);
+  const handleEditAndRerun = useCallback(() => {
+    if (!activeRun) return;
     setErrorMessage(null);
-  }
+    setReviewText(activeRun.text);
+    setWorkspace('analyze');
+    setPhase('idle');
+  }, [activeRun]);
 
-  let statusClass = 'status-pill';
-  let statusText = 'Checking local backend...';
-  if (!isLoadingHealth) {
-    if (healthError) {
-      statusClass = 'status-pill status-pill--offline';
-      statusText = 'Backend unreachable';
-    } else if (health && health.status === 'ok') {
-      statusClass = 'status-pill status-pill--ok';
-      statusText = health.model_loaded
-        ? `DistilBERT loaded (${health.device.toUpperCase()})`
-        : `DistilBERT ready · lazy (${health.device.toUpperCase()})`;
-    } else {
-      statusClass = 'status-pill status-pill--degraded';
-      statusText = 'Model artifacts missing';
+  useEffect(() => {
+    if (
+      workspace !== 'analyze' ||
+      phase !== 'results' ||
+      sidebarOpen ||
+      specsModalOpen
+    ) {
+      return undefined;
     }
-  }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        handleNewAnalysis();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [workspace, phase, sidebarOpen, specsModalOpen, handleNewAnalysis]);
+
+  const handleChangeReview = useCallback(
+    (next: string) => {
+      setReviewText(next);
+      idleOrbRef.current?.pulse(next.length);
+      if (errorMessage) {
+        setErrorMessage(null);
+      }
+      if (phase === 'error') {
+        setPhase('idle');
+      }
+    },
+    [errorMessage, phase],
+  );
+
+  const handleSubmit = useCallback(
+    (submittedText: string): boolean => {
+      const rawText = reviewText || submittedText;
+      const trimmed = rawText.trim();
+
+      if (!trimmed) {
+        setErrorMessage('Enter an English movie review before analyzing.');
+        setPhase('error');
+        return false;
+      }
+
+      if (rawText.length > MAX_REVIEW_CHARS) {
+        setErrorMessage(
+          `Review exceeds the ${MAX_REVIEW_CHARS.toLocaleString()} character limit. Shorten the text and try again.`,
+        );
+        setPhase('error');
+        return false;
+      }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const seq = ++runSequenceRef.current;
+
+      const effortCfg = VISUAL_EFFORT_CONFIG[visualEffort];
+      const squeezeMs = reducedMotion ? 0 : effortCfg.squeezeMs;
+      const dwellMs = reducedMotion ? 0 : effortCfg.dwellMs;
+      const orbExitMs = reducedMotion ? 0 : 220;
+
+      setErrorMessage(null);
+      setWorkspace('analyze');
+      setIsOrbExiting(false);
+
+      // Fire real local FastAPI request immediately (never includes visualEffort)
+      const predictionPromise = predictSentiment(rawText, selectedModelId, controller.signal);
+
+      void (async () => {
+        if (squeezeMs > 0) {
+          setPhase('squeezing');
+          await sleep(squeezeMs, controller.signal);
+          if (controller.signal.aborted || seq !== runSequenceRef.current) return;
+        }
+
+        setPhase('thinking');
+        const thinkingStartedAt = performance.now();
+
+        try {
+          const result = await predictionPromise;
+          if (controller.signal.aborted || seq !== runSequenceRef.current) return;
+
+          // Presentation-only dwell floor; never modifies inference_time_ms or model_load_time_ms
+          const elapsed = performance.now() - thinkingStartedAt;
+          const remainingDwell = Math.max(0, dwellMs - elapsed);
+          if (remainingDwell > 0) {
+            await sleep(remainingDwell, controller.signal);
+            if (controller.signal.aborted || seq !== runSequenceRef.current) return;
+          }
+
+          if (orbExitMs > 0) {
+            setIsOrbExiting(true);
+            await sleep(orbExitMs, controller.signal);
+            if (controller.signal.aborted || seq !== runSequenceRef.current) return;
+          }
+
+          const saved = addRun(trimmed, result);
+          syncFromPrediction(result);
+          setActiveRun(saved);
+          setReviewText('');
+          setIsOrbExiting(false);
+          setPhase('results');
+        } catch (err) {
+          if (controller.signal.aborted || seq !== runSequenceRef.current) return;
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+
+          setIsOrbExiting(false);
+          if (err instanceof ApiRequestError) {
+            setErrorMessage(err.message);
+          } else {
+            setErrorMessage('An unexpected error occurred while requesting a prediction.');
+          }
+          setPhase('error');
+        } finally {
+          if (abortControllerRef.current === controller) {
+            abortControllerRef.current = null;
+          }
+        }
+      })();
+
+      return true;
+    },
+    [
+      reviewText,
+      selectedModelId,
+      visualEffort,
+      reducedMotion,
+      addRun,
+      syncFromPrediction,
+    ],
+  );
+
+  const handleSelectRunFromSidebar = useCallback((run: SessionRunRecord) => {
+    runSequenceRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsOrbExiting(false);
+    setErrorMessage(null);
+    setActiveRun(run);
+    setWorkspace('analyze');
+    setPhase('results');
+    setSidebarOpen(false);
+  }, []);
+
+  const handleRemoveRun = useCallback(
+    (id: string) => {
+      removeRun(id);
+      if (activeRun?.id === id) {
+        setActiveRun(null);
+        if (workspace === 'analyze' && phase === 'results') {
+          setPhase('idle');
+        }
+      }
+    },
+    [removeRun, activeRun, workspace, phase],
+  );
+
+  const handleClearRuns = useCallback(() => {
+    clearRuns();
+    setActiveRun(null);
+    if (workspace === 'compare') {
+      setWorkspace('analyze');
+      setPhase('idle');
+    } else if (phase === 'results') {
+      setPhase('idle');
+    }
+  }, [clearRuns, workspace, phase]);
+
+  const handleOpenComparison = useCallback(() => {
+    setSidebarOpen(false);
+    setWorkspace('compare');
+  }, []);
+
+  const handleBackFromComparison = useCallback(() => {
+    setWorkspace('analyze');
+    if (activeRun) {
+      setPhase('results');
+    } else {
+      setPhase('idle');
+    }
+  }, [activeRun]);
+
+  const isBusy = phase === 'squeezing' || phase === 'thinking';
+  const showDockGlow =
+    workspace === 'analyze' && (phase === 'idle' || phase === 'squeezing' || phase === 'error');
 
   return (
-    <div className="page-shell">
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Local Offline Inference</p>
-          <h1>English Movie Review Sentiment</h1>
-          <p className="subtitle">
-            Classify one English movie review locally using Eyad&apos;s fine-tuned DistilBERT
-            checkpoint.
-          </p>
-        </div>
+    <div className="studio-shell">
+      <div className="ambient-backdrop" aria-hidden="true">
+        <span className="ambient-backdrop__depth" />
+        <span className="ambient-backdrop__aura" />
+        {showDockGlow ? <span className="ambient-backdrop__dock-glow" /> : null}
+        <span className="ambient-backdrop__grain" />
+      </div>
 
-        <div className={statusClass} aria-live="polite">
-          <span className="status-dot" aria-hidden="true" />
-          <span>{statusText}</span>
-        </div>
-      </header>
+      <MinimalChrome
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+        savedRunCount={runs.length}
+        health={health}
+        healthError={healthError}
+        isLoadingHealth={isLoadingHealth}
+        onRefreshHealth={() => void refreshHealth()}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
 
-      <main>
-        {healthError && (
-          <div className="alert alert--error" role="alert">
-            <span className="alert-title">Backend connection issue</span>
-            {healthError}
-          </div>
-        )}
-
-        {health && !health.model_available && health.model_error && (
-          <div className="alert alert--warning" role="alert">
-            <span className="alert-title">Local model unavailable</span>
-            {health.model_error}
-          </div>
-        )}
-
-        <section className="card" aria-labelledby="review-form-heading">
-          <form onSubmit={handleSubmit} aria-busy={isSubmitting} noValidate>
-            <div className="form-header">
-              <label id="review-form-heading" className="field-label" htmlFor="review-input">
-                Movie Review Text
-              </label>
-
-              <div className="sample-actions" aria-label="Sample reviews">
-                <span className="sample-label">Try sample:</span>
-                <button
-                  type="button"
-                  className="btn btn--chip"
-                  onClick={() => handleSampleFill('positive')}
-                  disabled={isSubmitting}
-                >
-                  Positive sample
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--chip"
-                  onClick={() => handleSampleFill('negative')}
-                  disabled={isSubmitting}
-                >
-                  Negative sample
-                </button>
-              </div>
-            </div>
-
-            <textarea
-              id="review-input"
-              name="review"
-              className={`review-textarea${isOverLimit ? ' review-textarea--overlimit' : ''}`}
-              value={reviewText}
-              onChange={(event) => {
-                setReviewText(event.target.value);
-                if (errorMessage) {
-                  setErrorMessage(null);
-                }
-              }}
-              placeholder="Paste or type an English movie review here..."
-              rows={6}
-              disabled={isSubmitting}
-              aria-describedby="review-hint review-char-count"
-              aria-invalid={isOverLimit || Boolean(errorMessage)}
+      <main className="studio-main">
+        {workspace === 'compare' ? (
+          <ComparisonView
+            runs={comparedRuns}
+            onBackToAnalysis={handleBackFromComparison}
+            onOpenSidebar={() => setSidebarOpen(true)}
+            onInspectRun={handleSelectRunFromSidebar}
+            onRemoveFromComparison={toggleCompareId}
+          />
+        ) : phase === 'thinking' ? (
+          <ThinkingStage
+            health={health}
+            selectedModelId={selectedModelId}
+            selectedModelName={selectedModelName}
+            visualEffort={visualEffort}
+            theme={theme}
+            reducedMotion={reducedMotion}
+            isExiting={isOrbExiting}
+            onCancel={cancelInFlight}
+          />
+        ) : phase === 'results' && activeRun ? (
+          <ResultsBentoView
+            run={activeRun}
+            theme={theme}
+            visualEffort={visualEffort}
+            reducedMotion={reducedMotion}
+            isSelectedForCompare={compareIds.includes(activeRun.id)}
+            canOpenComparison={compareIds.length >= 2}
+            compareCount={compareIds.length}
+            onToggleCompare={() => toggleCompareId(activeRun.id)}
+            onOpenComparison={handleOpenComparison}
+            onEditAndRerun={handleEditAndRerun}
+            onNewAnalysis={handleNewAnalysis}
+            onOpenModelSpecs={() => setSpecsModalOpen(true)}
+          />
+        ) : (
+          <section className="idle-stage" aria-label="Sentiment analysis composer">
+            <IdleOrb
+              ref={idleOrbRef}
+              visualEffort={visualEffort}
+              isAwakening={phase === 'squeezing'}
+              reducedMotion={reducedMotion}
             />
-
-            <div className="field-meta">
-              <span id="review-hint">
-                Model evaluates up to 128 tokens locally (no network calls).
-              </span>
-              <span
-                id="review-char-count"
-                className={`char-count${isOverLimit ? ' char-count--overlimit' : ''}`}
-              >
-                {charCount.toLocaleString()} / {MAX_REVIEW_CHARS.toLocaleString()} characters
-              </span>
-            </div>
-
-            <div className="action-row">
-              <button
-                type="submit"
-                className="btn btn--primary"
-                disabled={isSubmitting || isOverLimit}
-              >
-                {isSubmitting && <span className="spinner" aria-hidden="true" />}
-                <span>{isSubmitting ? 'Analyzing review...' : 'Analyze Sentiment'}</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={handleClear}
-                disabled={isSubmitting || (!reviewText && !prediction && !errorMessage)}
-              >
-                Clear
-              </button>
-
-              {isSubmitting && health && !health.model_loaded && (
-                <span className="loading-note" aria-live="polite">
-                  Loading local DistilBERT weights for the first prediction...
-                </span>
-              )}
-            </div>
-
-            {errorMessage && (
-              <div className="alert alert--error" role="alert">
-                <span className="alert-title">Prediction error</span>
-                {errorMessage}
-              </div>
-            )}
-          </form>
-        </section>
-
-        <section
-          className="result-region"
-          aria-live="polite"
-          aria-busy={isSubmitting}
-          aria-label="Prediction result"
-        >
-          {prediction && (
-            <div className="card">
-              <div className="result-header">
-                <div>
-                  <p className="result-heading">Predicted Sentiment</p>
-                  <span className={`sentiment-badge sentiment-badge--${prediction.label}`}>
-                    {prediction.label}
-                  </span>
-                </div>
-
-                <div className="confidence-box">
-                  <div className="confidence-value">{formatPercent(prediction.confidence)}</div>
-                  <div className="confidence-label">Confidence</div>
-                </div>
-              </div>
-
-              <div className="prob-section" aria-label="Class probabilities">
-                <div className="prob-row">
-                  <div className="prob-row-head">
-                    <span>Positive</span>
-                    <span>{formatPercent(prediction.probabilities.positive)}</span>
-                  </div>
-                  <div
-                    className="prob-track"
-                    role="progressbar"
-                    aria-label="Positive sentiment probability"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(prediction.probabilities.positive * 100)}
-                  >
-                    <div
-                      className="prob-fill prob-fill--positive"
-                      style={{ width: `${(prediction.probabilities.positive * 100).toFixed(2)}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="prob-row">
-                  <div className="prob-row-head">
-                    <span>Negative</span>
-                    <span>{formatPercent(prediction.probabilities.negative)}</span>
-                  </div>
-                  <div
-                    className="prob-track"
-                    role="progressbar"
-                    aria-label="Negative sentiment probability"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(prediction.probabilities.negative * 100)}
-                  >
-                    <div
-                      className="prob-fill prob-fill--negative"
-                      style={{ width: `${(prediction.probabilities.negative * 100).toFixed(2)}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {prediction.truncated && (
-                <div className="alert alert--warning" role="status">
-                  <span className="alert-title">Review truncated to model limit</span>
-                  This review exceeded {prediction.max_length} tokens, so only the first{' '}
-                  {prediction.max_length} tokens were scored.
-                </div>
-              )}
-
-              <dl className="metrics-grid">
-                <div className="metric-item">
-                  <dt>Inference Time</dt>
-                  <dd>{prediction.inference_time_ms.toFixed(2)} ms</dd>
-                </div>
-                <div className="metric-item">
-                  <dt>Model Load</dt>
-                  <dd>
-                    {prediction.model_load_time_ms > 0
-                      ? `${prediction.model_load_time_ms.toFixed(2)} ms (cold)`
-                      : 'Cached (0 ms)'}
-                  </dd>
-                </div>
-                <div className="metric-item">
-                  <dt>Device</dt>
-                  <dd>{prediction.device.toUpperCase()}</dd>
-                </div>
-                <div className="metric-item">
-                  <dt>Tokens Scored</dt>
-                  <dd>
-                    {prediction.token_count} / {prediction.max_length}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          )}
-        </section>
+            <PromptDock
+              value={reviewText}
+              onChange={handleChangeReview}
+              selectedModelId={selectedModelId}
+              onSelectModel={setSelectedModelId}
+              visualEffort={visualEffort}
+              onChangeVisualEffort={setVisualEffort}
+              onSubmit={handleSubmit}
+              isSqueezing={phase === 'squeezing'}
+              isBusy={isBusy}
+              onCancel={cancelInFlight}
+              errorMessage={errorMessage}
+              health={health}
+              backendModels={models}
+              healthError={healthError}
+              onRetryHealth={() => void refreshHealth()}
+              theme={theme}
+            />
+          </section>
+        )}
       </main>
 
-      <footer className="page-footer">
-        <span>Model: DistilBERT (local export)</span>
-        <span>Backend: {API_BASE_URL}</span>
-      </footer>
+      <SessionSidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        runs={runs}
+        activeRunId={activeRun?.id ?? null}
+        compareIds={compareIds}
+        onSelectRun={handleSelectRunFromSidebar}
+        onRemoveRun={handleRemoveRun}
+        onClearRuns={handleClearRuns}
+        onToggleCompareId={toggleCompareId}
+        onOpenComparison={handleOpenComparison}
+        onOpenModelSpecs={() => {
+          setSidebarOpen(false);
+          setSpecsModalOpen(true);
+        }}
+      />
+
+      <ModelSpecsModal
+        isOpen={specsModalOpen}
+        onClose={() => setSpecsModalOpen(false)}
+        backendModels={models}
+      />
     </div>
   );
 }

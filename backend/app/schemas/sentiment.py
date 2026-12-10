@@ -1,4 +1,4 @@
-"""Pydantic API request and response schemas for local DistilBERT sentiment prediction."""
+"""Pydantic API request and response schemas for local Transformer sentiment prediction."""
 
 from __future__ import annotations
 
@@ -17,6 +17,31 @@ class HealthResponse(BaseModel):
     model_loaded: bool
     loaded_models: list[str]
     model_error: str | None = None
+
+
+class ModelInfo(BaseModel):
+    """Availability and metadata snapshot for a registered local model."""
+
+    id: str
+    display_name: str
+    owner: str
+    type: str
+    pretrained_name: str | None = None
+    enabled: bool
+    available: bool
+    loaded: bool
+    max_length: int = Field(..., ge=1)
+    status: Literal["ready", "unavailable", "pending"]
+    error: str | None = None
+
+
+class ModelsResponse(BaseModel):
+    """Response model for GET /api/models."""
+
+    default_model_id: str
+    device: str
+    loaded_models: list[str]
+    models: list[ModelInfo]
 
 
 class PredictRequest(BaseModel):

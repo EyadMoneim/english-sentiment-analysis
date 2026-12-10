@@ -1,4 +1,4 @@
-"""REST API routes for the local DistilBERT sentiment prediction slice."""
+"""REST API routes for local Transformer sentiment prediction."""
 
 from __future__ import annotations
 
@@ -7,12 +7,17 @@ import logging
 from fastapi import APIRouter, HTTPException, Request, status
 
 from app.core.model_manager import (
-    DistilBertModelManager,
+    LocalModelManager,
     ModelLoadError,
     ModelNotAvailableError,
     UnsupportedModelError,
 )
-from app.schemas.sentiment import HealthResponse, PredictRequest, PredictResponse
+from app.schemas.sentiment import (
+    HealthResponse,
+    ModelsResponse,
+    PredictRequest,
+    PredictResponse,
+)
 from app.services.prediction_service import InvalidReviewInputError, PredictionService
 
 logger = logging.getLogger(__name__)
@@ -20,7 +25,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["sentiment"])
 
 
-def _get_model_manager(request: Request) -> DistilBertModelManager:
+def _get_model_manager(request: Request) -> LocalModelManager:
     return request.app.state.model_manager
 
 
@@ -30,15 +35,23 @@ def _get_prediction_service(request: Request) -> PredictionService:
 
 @router.get("/health", response_model=HealthResponse)
 def health_check(request: Request) -> HealthResponse:
-    """Return backend liveness, device, and DistilBERT availability without loading weights."""
+    """Return backend liveness, device, and default model availability without loading weights."""
     model_manager = _get_model_manager(request)
     snapshot = model_manager.get_health_snapshot()
     return HealthResponse(**snapshot)
 
 
+@router.get("/models", response_model=ModelsResponse)
+def list_models(request: Request) -> ModelsResponse:
+    """Return registry metadata, local artifact availability, and load state without loading weights."""
+    model_manager = _get_model_manager(request)
+    snapshot = model_manager.get_models_snapshot()
+    return ModelsResponse(**snapshot)
+
+
 @router.post("/predict", response_model=PredictResponse)
 def predict_sentiment(payload: PredictRequest, request: Request) -> PredictResponse:
-    """Predict sentiment for a single English movie review using local DistilBERT."""
+    """Predict sentiment for a single English movie review using the selected local Transformer."""
     prediction_service = _get_prediction_service(request)
     try:
         return prediction_service.predict(

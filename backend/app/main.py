@@ -1,4 +1,4 @@
-"""FastAPI application entry point for local DistilBERT sentiment prediction."""
+"""FastAPI application entry point for local Transformer sentiment prediction."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router as sentiment_router
 from app.config import Settings, enforce_offline_env, get_settings
-from app.core.model_manager import DistilBertModelManager
+from app.core.model_manager import LocalModelManager
 from app.services.prediction_service import PredictionService
 
 
@@ -19,7 +19,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     resolved_settings = settings or get_settings()
     enforce_offline_env(resolved_settings)
 
-    model_manager = DistilBertModelManager(resolved_settings)
+    model_manager = LocalModelManager(resolved_settings)
     prediction_service = PredictionService(model_manager)
 
     @asynccontextmanager
@@ -30,8 +30,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             model_manager.unload()
 
     application = FastAPI(
-        title="English Sentiment Analysis API (DistilBERT Local)",
-        version="0.1.0",
+        title="English Sentiment Analysis API (Local Transformers)",
+        version="0.2.0",
         lifespan=lifespan,
     )
 
