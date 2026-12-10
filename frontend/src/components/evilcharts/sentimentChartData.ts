@@ -144,7 +144,6 @@ export function buildTokenBudgetSingle(
       label: 'Encoded tokens',
       percent: Math.round(utilizationPct),
       valueText: `${safeCount} / ${safeMax}`,
-      badge: prediction.truncated ? 'Truncated' : undefined,
       color: fillColor,
     },
     {
@@ -286,6 +285,7 @@ export function buildVerifiedEvalBudgets(
       shortLabel: 'Accuracy',
       percent: Number((testMetrics.accuracy * 100).toFixed(2)),
       valueText: `${(testMetrics.accuracy * 100).toFixed(2)}%`,
+      caption: `${(testMetrics.accuracy * 100).toFixed(2)}%`,
       color: 'var(--accent-purple)',
     },
     {
@@ -294,6 +294,7 @@ export function buildVerifiedEvalBudgets(
       shortLabel: 'F1 Score',
       percent: Number((testMetrics.f1 * 100).toFixed(2)),
       valueText: `${(testMetrics.f1 * 100).toFixed(2)}%`,
+      caption: `${(testMetrics.f1 * 100).toFixed(2)}%`,
       color: 'var(--accent-purple-ink)',
     },
     {
@@ -302,6 +303,7 @@ export function buildVerifiedEvalBudgets(
       shortLabel: 'Precision',
       percent: Number((testMetrics.precision * 100).toFixed(2)),
       valueText: `${(testMetrics.precision * 100).toFixed(2)}%`,
+      caption: `${(testMetrics.precision * 100).toFixed(2)}%`,
       color: 'var(--accent-purple-chart-secondary)',
     },
     {
@@ -310,6 +312,7 @@ export function buildVerifiedEvalBudgets(
       shortLabel: 'Recall',
       percent: Number((testMetrics.recall * 100).toFixed(2)),
       valueText: `${(testMetrics.recall * 100).toFixed(2)}%`,
+      caption: `${(testMetrics.recall * 100).toFixed(2)}%`,
       color: 'var(--accent-purple-fill)',
     },
   ];
