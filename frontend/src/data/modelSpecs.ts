@@ -111,7 +111,7 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     owner: 'Esmat',
     type: 'transformer',
     baseCheckpoint: 'google/electra-small-discriminator',
-    status: 'planned',
+    status: 'active',
   },
   {
     id: 'bert-base',
@@ -135,6 +135,6 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     owner: 'Moatasem',
     type: 'transformer',
     baseCheckpoint: 'microsoft/deberta-v3-small',
-    status: 'planned',
+    status: 'active',
   },
 ] as const;
