@@ -76,7 +76,7 @@ export interface SessionRunRecord {
 }
 
 export const MAX_REVIEW_CHARS = 10_000;
-export const MAX_COMPARISON_RUNS = 4;
+export const MAX_COMPARISON_RUNS = 6;
 
 export const VISUAL_EFFORT_LABELS: Record<VisualEffort, VisualEffortLabel> = {
   low: 'Low',

@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useCallback, useMemo, type CSSProperties } from 'react';
 import { AlertCircle, AlertTriangle } from 'lucide-react';
 import PromptBar, { type PromptBarModel } from '../vendor/PromptBar';
 import { TEAM_MODEL_REGISTRY } from '../../data/modelSpecs';
@@ -41,7 +41,69 @@ function estimateTokens(text: string): number {
   const trimmed = text.trim();
   if (!trimmed) return 0;
   const words = trimmed.split(/\s+/).length;
-  return Math.max(1, Math.round(words * 1.3));
+  return Math.max(1, Math.floor(words * 1.3), Math.ceil(trimmed.length / 6));
+}
+
+function clampInputToTokenLimit(current: string, next: string, maxTokens: number): string | null {
+  if (next.length < current.length) {
+    return next;
+  }
+
+  if (estimateTokens(current) >= maxTokens) {
+    return null;
+  }
+
+  if (estimateTokens(next) <= maxTokens) {
+    return next;
+  }
+
+  let prefixLen = 0;
+  const minLen = Math.min(current.length, next.length);
+  while (prefixLen < minLen && current[prefixLen] === next[prefixLen]) {
+    prefixLen += 1;
+  }
+
+  let suffixLen = 0;
+  while (
+    suffixLen < minLen - prefixLen &&
+    current[current.length - 1 - suffixLen] === next[next.length - 1 - suffixLen]
+  ) {
+    suffixLen += 1;
+  }
+
+  const before = next.slice(0, prefixLen);
+  const inserted = next.slice(prefixLen, next.length - suffixLen);
+  const after = next.slice(next.length - suffixLen);
+
+  let low = 0;
+  let high = inserted.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    const candidate = `${before}${inserted.slice(0, mid)}${after}`;
+    if (estimateTokens(candidate) <= maxTokens) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+
+  if (low === 0) {
+    return null;
+  }
+
+  let fit = inserted.slice(0, low);
+  if (low < inserted.length && !/\s/.test(inserted[low])) {
+    const lastSpace = fit.search(/\s[^\s]*$/);
+    if (lastSpace > 0) {
+      fit = fit.slice(0, lastSpace);
+    }
+  }
+
+  const clamped = `${before}${fit}${after}`;
+  if (clamped === current || estimateTokens(clamped) > maxTokens) {
+    return null;
+  }
+  return clamped;
 }
 
 export function PromptDock({
@@ -77,8 +139,20 @@ export function PromptDock({
   );
   const selectedModelName =
     selectedBackendModel?.display_name ?? selectedRegistryModel?.displayName ?? 'Model';
-  const maxTokens = selectedBackendModel?.max_length ?? DEFAULT_MAX_TOKENS;
-  const isLikelyTruncated = estTokens > maxTokens;
+  const maxTokens =
+    selectedBackendModel?.max_length ?? selectedRegistryModel?.maxLength ?? DEFAULT_MAX_TOKENS;
+  const isAtTokenLimit = estTokens >= maxTokens;
+  const isOverTokenLimit = estTokens > maxTokens;
+
+  const handleValueChange = useCallback(
+    (next: string) => {
+      const resolved = clampInputToTokenLimit(value, next, maxTokens);
+      if (resolved !== null) {
+        onChange(resolved);
+      }
+    },
+    [value, maxTokens, onChange],
+  );
 
   const models = useMemo<PromptBarModel[]>(() => {
     const deviceTag = health?.device ? health.device.toUpperCase() : 'Local';
@@ -148,7 +222,7 @@ export function PromptDock({
 
   const tokenMeterClass = isOverCharLimit
     ? 'prompt-token-meter prompt-token-meter--error'
-    : isLikelyTruncated
+    : isAtTokenLimit
       ? 'prompt-token-meter prompt-token-meter--warn'
       : 'prompt-token-meter';
 
@@ -159,14 +233,20 @@ export function PromptDock({
         title={
           isOverCharLimit
             ? `Exceeds maximum ${MAX_REVIEW_CHARS.toLocaleString()} characters`
-            : isLikelyTruncated
+            : isOverTokenLimit
               ? `Estimated ~${estTokens} tokens — ${selectedModelName} truncates after ${maxTokens} tokens`
-              : `${charCount.toLocaleString()} chars · ~${estTokens} / ${maxTokens} tokens`
+              : isAtTokenLimit
+                ? `Reached ${selectedModelName}'s ~${maxTokens}-token input limit`
+                : `${charCount.toLocaleString()} chars · ~${estTokens} / ${maxTokens} tokens`
         }
       >
         {isOverCharLimit
           ? `${charCount.toLocaleString()} / ${MAX_REVIEW_CHARS.toLocaleString()} chars`
-          : `~${estTokens} / ${maxTokens} tok`}
+          : isOverTokenLimit
+            ? `~${estTokens} / ${maxTokens} tok · Over limit`
+            : isAtTokenLimit
+              ? `~${estTokens} / ${maxTokens} tok · Limit reached`
+              : `~${estTokens} / ${maxTokens} tok`}
       </span>
     ) : null;
 
@@ -235,7 +315,7 @@ export function PromptDock({
           className="studio-prompt-bar"
           placeholder="Paste or write an English movie review…"
           value={value}
-          onValueChange={onChange}
+          onValueChange={handleValueChange}
           sources={[]}
           commands={[]}
           models={models}

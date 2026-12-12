@@ -27,7 +27,11 @@ class Settings(BaseSettings):
     app_env: str = "development"
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = (
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "https://english-sentiment-analysis.vercel.app"
+    )
 
     models_dir: str = "./models"
     model_registry_path: str = "./config/models_registry.json"
@@ -35,7 +39,7 @@ class Settings(BaseSettings):
     inference_device: Literal["auto", "cuda", "cpu"] = "auto"
     max_loaded_models: int = Field(default=1, ge=1)
     default_model_id: str = "distilbert"
-    enabled_model_ids: str = "distilbert,roberta-base,electra-small,deberta-v3-small,albert-base-v2"
+    enabled_model_ids: str = "distilbert,roberta-base,electra-small,deberta-v3-small,albert-base-v2,bert-base"
 
     hf_hub_offline: int = 1
     transformers_offline: int = 1
@@ -47,6 +51,7 @@ class Settings(BaseSettings):
     electra_small_max_length: int = Field(default=256, ge=8, le=512)
     deberta_v3_small_max_length: int = Field(default=256, ge=8, le=512)
     albert_base_v2_max_length: int = Field(default=256, ge=8, le=512)
+    bert_base_max_length: int = Field(default=256, ge=8, le=512)
 
     @staticmethod
     def _parse_string_list(raw: str) -> list[str]:
@@ -91,6 +96,8 @@ class Settings(BaseSettings):
             return self.deberta_v3_small_max_length
         if model_id == "albert-base-v2":
             return self.albert_base_v2_max_length
+        if model_id == "bert-base":
+            return self.bert_base_max_length
         return self.default_max_length
 
     def resolve_path(self, raw_path: str) -> Path:

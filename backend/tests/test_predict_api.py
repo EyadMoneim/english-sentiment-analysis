@@ -64,7 +64,7 @@ def test_predict_rejects_invalid_review_inputs(
     assert isolated_app_client.app.state.model_manager.is_loaded is False
 
 
-@pytest.mark.parametrize("bad_model_id", ["bert-base", "albert-base-v2", ""])
+@pytest.mark.parametrize("bad_model_id", ["baseline-tfidf-logreg", "unknown-model", ""])
 def test_predict_rejects_unsupported_model_id(
     isolated_app_client: TestClient,
     bad_model_id: str,
@@ -135,7 +135,11 @@ def test_model_load_failure_returns_503_without_stack_trace() -> None:
 
 @pytest.mark.parametrize(
     "origin",
-    ["http://localhost:5173", "http://127.0.0.1:5173"],
+    [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://english-sentiment-analysis.vercel.app",
+    ],
 )
 def test_cors_allows_configured_local_frontend_origins(
     isolated_app_client: TestClient,

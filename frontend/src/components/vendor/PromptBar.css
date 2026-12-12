@@ -352,10 +352,32 @@
   color: color-mix(in srgb, var(--pb-ink) 74%, transparent);
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
     color 150ms ease;
+}
+
+.prompt-bar__pick--model {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.prompt-bar__pick-name {
+  flex: none;
+}
+
+.prompt-bar__pick-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pb-muted);
+  font-weight: 400;
+}
+
+.prompt-bar__pick--model svg {
+  flex: none;
 }
 
 .prompt-bar__tool[data-on],

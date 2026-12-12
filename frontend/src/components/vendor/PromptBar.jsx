@@ -685,7 +685,7 @@ export default function PromptBar({
           {models.length > 0 ? (
             <button
               type="button"
-              className="prompt-bar__pick"
+              className="prompt-bar__pick prompt-bar__pick--model"
               aria-label="Choose model"
               aria-expanded={modelOpen}
               data-on={modelOpen ? '' : undefined}
@@ -698,7 +698,10 @@ export default function PromptBar({
                 focusInput();
               }}
             >
-              <span>{model.name}</span>
+              <span className="prompt-bar__pick-name">{model.name}</span>
+              {model.description ? (
+                <span className="prompt-bar__pick-meta">· {model.description}</span>
+              ) : null}
               <HugeiconsIcon icon={ArrowDown01Icon} size={12} strokeWidth={2.4} />
             </button>
           ) : null}

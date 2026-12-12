@@ -50,7 +50,7 @@
     },
     {
       "id": "bert-base",
-      "display_name": "BERT-base",
+      "display_name": "BERT Base",
       "type": "transformer",
       "owner": "Sara",
       "pretrained_name": "bert-base-uncased",

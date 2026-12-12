@@ -9,7 +9,12 @@ import {
   X,
 } from 'lucide-react';
 import type { ThemeMode } from '../../hooks/useTheme';
-import type { ModelInfo, SessionRunRecord, VisualEffort } from '../../types/sentiment';
+import {
+  MAX_COMPARISON_RUNS,
+  type ModelInfo,
+  type SessionRunRecord,
+  type VisualEffort,
+} from '../../types/sentiment';
 import { resolveModelMetadata } from '../../utils/modelMetadata';
 import { AnimatedNumber } from '../motion/AnimatedNumber';
 import { MagicBentoCard, MagicBentoField } from '../motion/MagicBentoField';
@@ -132,9 +137,9 @@ export function ComparisonView({
             <div className="compare-empty-state">
               <h2>Select at least 2 saved runs to compare</h2>
               <p>
-                Open the Session Sidebar and check 2 to 4 saved analyses to inspect verdicts,
-                confidence spreads, inference latency, model load overhead, and per-model token
-                utilization locally with zero backend requests.
+                Open the Session Sidebar and check 2 to {MAX_COMPARISON_RUNS} saved analyses to
+                inspect verdicts, confidence spreads, inference latency, model load overhead, and
+                per-model token utilization locally with zero backend requests.
               </p>
               <div className="results-toolbar__actions">
                 <button

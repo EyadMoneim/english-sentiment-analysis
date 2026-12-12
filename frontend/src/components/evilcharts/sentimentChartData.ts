@@ -14,6 +14,8 @@ export const STUDIO_PURPLE_SERIES_TOKENS = [
   'var(--accent-purple-ink)',
   'var(--accent-purple-chart-secondary)',
   'var(--accent-purple-fill)',
+  'var(--accent-purple-hover)',
+  'var(--accent-purple-border)',
 ] as const;
 
 export interface BudgetRadialItem {

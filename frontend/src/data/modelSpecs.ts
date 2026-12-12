@@ -12,6 +12,7 @@ export interface RegistryModelItem {
   owner: string;
   type: 'baseline' | 'transformer';
   baseCheckpoint: string;
+  maxLength: number;
   status: 'active' | 'planned';
 }
 
@@ -87,6 +88,7 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     owner: 'Eyad',
     type: 'transformer',
     baseCheckpoint: 'distilbert-base-uncased',
+    maxLength: 128,
     status: 'active',
   },
   {
@@ -95,6 +97,7 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     owner: 'Abdelrahman',
     type: 'transformer',
     baseCheckpoint: 'roberta-base',
+    maxLength: 128,
     status: 'planned',
   },
   {
@@ -103,6 +106,7 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     owner: 'Shared Team',
     type: 'baseline',
     baseCheckpoint: 'scikit-learn pipeline',
+    maxLength: 128,
     status: 'planned',
   },
   {
@@ -111,15 +115,17 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     owner: 'Esmat',
     type: 'transformer',
     baseCheckpoint: 'google/electra-small-discriminator',
+    maxLength: 256,
     status: 'active',
   },
   {
     id: 'bert-base',
-    displayName: 'BERT-base',
+    displayName: 'BERT Base',
     owner: 'Sara',
     type: 'transformer',
     baseCheckpoint: 'bert-base-uncased',
-    status: 'planned',
+    maxLength: 256,
+    status: 'active',
   },
   {
     id: 'albert-base-v2',
@@ -127,6 +133,7 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     owner: 'Hatem',
     type: 'transformer',
     baseCheckpoint: 'albert-base-v2',
+    maxLength: 256,
     status: 'active',
   },
   {
@@ -135,6 +142,7 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     owner: 'Moatasem',
     type: 'transformer',
     baseCheckpoint: 'microsoft/deberta-v3-small',
+    maxLength: 256,
     status: 'active',
   },
 ] as const;

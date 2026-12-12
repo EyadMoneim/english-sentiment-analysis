@@ -112,11 +112,23 @@ def test_models_endpoint_reports_registry_availability_without_loading_weights()
         assert by_id["roberta-base"]["available"] is has_weights
         assert by_id["roberta-base"]["status"] == ("ready" if has_weights else "unavailable")
 
-        # Remaining team models remain pending
-        for pending_id in ("bert-base", "electra-small", "albert-base-v2", "deberta-v3-small"):
-            assert by_id[pending_id]["enabled"] is False
-            assert by_id[pending_id]["available"] is False
-            assert by_id[pending_id]["status"] == "pending"
+        # Enabled transformer models reflect enabled=True and actual filesystem state
+        for enabled_id in ("bert-base", "electra-small", "albert-base-v2", "deberta-v3-small"):
+            assert by_id[enabled_id]["enabled"] is True
+            assert by_id[enabled_id]["loaded"] is False
+            model_dir = app.state.model_manager.get_registry_entry(enabled_id).local_path
+            model_has_weights = (model_dir / "model.safetensors").is_file() or (
+                model_dir / "pytorch_model.bin"
+            ).is_file()
+            assert by_id[enabled_id]["available"] is model_has_weights
+            assert by_id[enabled_id]["status"] == (
+                "ready" if model_has_weights else "unavailable"
+            )
+
+        # Classical baseline remains pending in the Transformer backend
+        assert by_id["baseline-tfidf-logreg"]["enabled"] is False
+        assert by_id["baseline-tfidf-logreg"]["available"] is False
+        assert by_id["baseline-tfidf-logreg"]["status"] == "pending"
 
 
 def test_missing_roberta_checkpoint_returns_503_without_breaking_health(tmp_path: Path) -> None:

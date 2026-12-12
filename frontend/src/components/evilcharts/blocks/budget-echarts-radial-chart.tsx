@@ -53,7 +53,7 @@ export function EChartsBudgetRadialChart({
 
   const rows = breakdownRows ?? items;
   const resolvedGaugeSize = gaugeSize ?? (singleMode ? 112 : 84);
-  const cols = Math.max(1, Math.min(4, items.length));
+  const cols = items.length >= 5 ? 3 : Math.max(1, Math.min(4, items.length));
 
   if (items.length === 0) {
     return null;

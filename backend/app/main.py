@@ -39,9 +39,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.model_manager = model_manager
     application.state.prediction_service = prediction_service
 
+    allowed_origins = list(
+        dict.fromkeys(
+            [
+                *resolved_settings.cors_origin_list,
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "https://english-sentiment-analysis.vercel.app",
+            ]
+        )
+    )
+
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=resolved_settings.cors_origin_list,
+        allow_origins=allowed_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type", "Accept"],

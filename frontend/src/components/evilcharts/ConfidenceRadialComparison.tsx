@@ -31,7 +31,24 @@ export function ConfidenceRadialComparison({
   if (rows.length === 0) return null;
 
   const activeRow = selectedKey ? rows.find((r) => r.key === selectedKey) ?? null : null;
-  const barSize = rows.length >= 4 ? 10 : rows.length === 3 ? 12 : 14;
+  const barSize =
+    rows.length >= 6
+      ? 7
+      : rows.length === 5
+        ? 8
+        : rows.length === 4
+          ? 10
+          : rows.length === 3
+            ? 12
+            : 14;
+  const innerRadius =
+    rows.length >= 6
+      ? '30%'
+      : rows.length === 5
+        ? '34%'
+        : rows.length === 4
+          ? '38%'
+          : '44%';
 
   return (
     <div className="ec-radial-compare">
@@ -42,7 +59,7 @@ export function ConfidenceRadialComparison({
           config={chartConfig}
           nameKey="runKey"
           max={100}
-          innerRadius={rows.length >= 4 ? '38%' : '44%'}
+          innerRadius={innerRadius}
           outerRadius="98%"
           className="h-full w-full"
           onSelectionChange={(sel) => setSelectedKey(sel?.dataKey ?? null)}
