@@ -1,8 +1,8 @@
-/* ============================================================================
+/* =============================================================================
    Sentiment Studio — CSS-Only Dual-Theme Design System (Dark & Light)
    Pure Grayscale Foundation · Semantic Green/Red Verdicts · Purple Motion/Charts
    Offline Geist Variable & Geist Mono Variable Typography
-   ============================================================================ */
+   ============================================================================= */
 
 @property --studio-sweep-angle {
   syntax: '<angle>';

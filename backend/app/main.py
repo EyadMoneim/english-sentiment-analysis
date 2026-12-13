@@ -1,4 +1,4 @@
-"""FastAPI application entry point for local Transformer sentiment prediction................."""
+"""FastAPI application entry point for local Transformer sentiment prediction.........---..................................."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from app.services.prediction_service import PredictionService
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    """Create and configure the local FastAPI application without preloading models."""
+    """Create and configure the local FastAPI application without preloading Models"""
     resolved_settings = settings or get_settings()
     enforce_offline_env(resolved_settings)
 
