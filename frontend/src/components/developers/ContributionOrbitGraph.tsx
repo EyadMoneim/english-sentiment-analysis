@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import type { DeveloperProfile, OrbitContributionNode } from '../../data/developers';
+import { DeveloperOrbMedia } from './DeveloperOrbMedia';
 import type { OrbScreenOffset } from './OrbitalUniverseStage';
 
 interface ContributionOrbitGraphProps {
@@ -20,8 +21,8 @@ const VIEW_W = 540;
 const VIEW_H = 360;
 const CX = VIEW_W / 2;
 const CY = VIEW_H / 2;
-const ORBIT_RX = 186;
-const ORBIT_RY = 114;
+const ORBIT_RX = 166;
+const ORBIT_RY = 112;
 
 function projectNodes(nodes: readonly OrbitContributionNode[]): ProjectedNode[] {
   return nodes.map((node) => {
@@ -155,10 +156,19 @@ export function ContributionOrbitGraph({
           <span className="profile-orb__ring" aria-hidden="true">
             <span className="profile-orb__ring-dot" />
           </span>
-          <span className="profile-orb__sphere" aria-hidden="true">
+          <span
+            className={`profile-orb__sphere${developer.photoUrl ? ' profile-orb__sphere--photo' : ''}`}
+            aria-hidden="true"
+          >
+            <DeveloperOrbMedia
+              photoUrl={developer.photoUrl}
+              initial={developer.initial}
+              alt={developer.fullName}
+              imgClassName="profile-orb__photo"
+              initialClassName="profile-orb__initial"
+            />
             <span className="profile-orb__specular" />
             <span className="profile-orb__core-glow" />
-            <span className="profile-orb__initial">{developer.initial}</span>
           </span>
         </motion.div>
 
@@ -192,6 +202,11 @@ export function ContributionOrbitGraph({
                 opacity: 1,
                 transform: 'translate(-50%, -50%) scale(1)',
               }}
+              whileHover={
+                reducedMotion
+                  ? undefined
+                  : { transform: 'translate(-50%, -50%) scale(1.05)' }
+              }
               transition={
                 reducedMotion
                   ? { duration: 0.15 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEVELOPER_PROFILES, type DeveloperProfile } from '../../data/developers';
+import { DeveloperOrbMedia } from './DeveloperOrbMedia';
 
 export interface OrbScreenOffset {
   x: number;
@@ -95,7 +96,13 @@ export function OrbitalUniverseStage({
 
   // Mutable animation state kept strictly outside React state to guarantee 60fps zero-re-render frames
   const runtimeRef = useRef<Record<string, OrbRuntimeState>>({});
-  const stageMetricsRef = useRef({ width: 960, height: 640, baseRadius: 215, isPortrait: false });
+  const stageMetricsRef = useRef({
+    width: 960,
+    height: 640,
+    baseRadius: 215,
+    centerOffsetY: 22,
+    isPortrait: false,
+  });
   const pointerRef = useRef<{ active: boolean; x: number; y: number }>({
     active: false,
     x: 0,
@@ -111,7 +118,13 @@ export function OrbitalUniverseStage({
   });
 
   // Discrete React state — updates ONLY when the targeted/hovered developer ID changes
-  const [stageSize, setStageSize] = useState({ width: 960, height: 640, baseRadius: 215, isPortrait: false });
+  const [stageSize, setStageSize] = useState({
+    width: 960,
+    height: 640,
+    baseRadius: 215,
+    centerOffsetY: 22,
+    isPortrait: false,
+  });
   const [activeTarget, setActiveTarget] = useState<{ id: string | null; direct: boolean }>({
     id: null,
     direct: false,
@@ -142,13 +155,19 @@ export function OrbitalUniverseStage({
 
   // Apply computed transforms directly to DOM nodes (composite-only transform & opacity)
   const applyStaticPositions = useCallback(
-    (baseRadius: number, isPortrait: boolean, highlightId: string | null, isDimmedMode: boolean) => {
+    (
+      baseRadius: number,
+      centerOffsetY: number,
+      isPortrait: boolean,
+      highlightId: string | null,
+      isDimmedMode: boolean,
+    ) => {
       for (const dev of DEVELOPER_PROFILES) {
         const state = runtimeRef.current[dev.id];
         if (!state) continue;
         const pt = computeOrbitalPoint(dev, state.angle, baseRadius, isPortrait);
         state.x = pt.x;
-        state.y = pt.y;
+        state.y = pt.y + centerOffsetY;
         state.z = pt.z;
 
         const el = orbNodeRefs.current[dev.id];
@@ -161,13 +180,13 @@ export function OrbitalUniverseStage({
 
         let targetScale = depthScale;
         let targetOpacity = 0.82 + (pt.z + 1) * 0.09;
-        let tx = pt.x;
-        let ty = pt.y;
+        let tx = state.x;
+        let ty = state.y;
 
         if (isDimmedMode) {
           const pushFactor = 1.24;
           tx = pt.x * pushFactor;
-          ty = pt.y * pushFactor;
+          ty = pt.y * pushFactor + centerOffsetY;
           targetScale = 0.72;
           targetOpacity = dev.id === selectedDeveloperId ? 0 : 0.16;
         } else if (isHighlighted) {
@@ -191,7 +210,7 @@ export function OrbitalUniverseStage({
     [selectedDeveloperId],
   );
 
-  // Measure orbital stage container responsively
+  // Measure orbital stage container responsively with safe top/bottom clearance
   useEffect(() => {
     const stageEl = stageRef.current;
     if (!stageEl) return undefined;
@@ -199,18 +218,29 @@ export function OrbitalUniverseStage({
     const updateMetrics = () => {
       const rect = stageEl.getBoundingClientRect();
       const width = Math.max(320, rect.width);
-      const height = Math.max(360, rect.height);
+      const height = Math.max(420, rect.height);
       const isPortrait = width < 680;
-      const baseRadius = isPortrait
-        ? Math.min(width * 0.36, height * 0.27, 165)
-        : Math.min(width * 0.34, height * 0.33, 240);
 
-      stageMetricsRef.current = { width, height, baseRadius, isPortrait };
-      setStageSize({ width, height, baseRadius, isPortrait });
+      // Reserve vertical bands for top header (~155px) and bottom quick dock (~84px)
+      const topSafe = isPortrait ? 148 : 158;
+      const bottomSafe = isPortrait ? 86 : 92;
+      const usableHalfH = Math.max(96, (height - topSafe - bottomSafe) / 2);
+      const centerOffsetY = Math.round((topSafe - bottomSafe) / 2);
+
+      const maxFromH = Math.max(96, (usableHalfH - 34) / (isPortrait ? 0.92 : 0.88));
+      const maxFromW = isPortrait
+        ? Math.max(100, (width - 88) / 2 / (1.15 * 0.84))
+        : Math.max(120, (width - 140) / 2 / 1.15);
+
+      const baseRadius = Math.min(maxFromW, maxFromH, isPortrait ? 162 : 232);
+
+      stageMetricsRef.current = { width, height, baseRadius, centerOffsetY, isPortrait };
+      setStageSize({ width, height, baseRadius, centerOffsetY, isPortrait });
 
       if (reducedMotion || isProfileOpen) {
         applyStaticPositions(
           baseRadius,
+          centerOffsetY,
           isPortrait,
           hoveredIdRef.current ?? focusedIdRef.current ?? dockHighlightIdRef.current,
           isProfileOpen,
@@ -262,9 +292,10 @@ export function OrbitalUniverseStage({
   // When reducedMotion or profile view is active, settle static/background constellation without running continuous rAF
   useEffect(() => {
     if (!reducedMotion && !isProfileOpen) return undefined;
-    const { baseRadius, isPortrait } = stageMetricsRef.current;
+    const { baseRadius, centerOffsetY, isPortrait } = stageMetricsRef.current;
     applyStaticPositions(
       baseRadius,
+      centerOffsetY,
       isPortrait,
       activeTarget.id,
       isProfileOpen,
@@ -296,7 +327,7 @@ export function OrbitalUniverseStage({
       const dt = Math.min(Math.max((now - lastTime) / 1000, 0.001), 0.05);
       lastTime = now;
 
-      const { baseRadius, isPortrait } = stageMetricsRef.current;
+      const { baseRadius, centerOffsetY, isPortrait } = stageMetricsRef.current;
       const pointer = pointerRef.current;
       const directId = hoveredIdRef.current ?? focusedIdRef.current ?? dockHighlightIdRef.current;
 
@@ -359,7 +390,7 @@ export function OrbitalUniverseStage({
         st.angle += dev.orbit.speedRad * timeScaleRef.current * dt;
         const pt = computeOrbitalPoint(dev, st.angle, baseRadius, isPortrait);
         st.x = pt.x;
-        st.y = pt.y;
+        st.y = pt.y + centerOffsetY;
         st.z = pt.z;
 
         const isTargeted = closestId === dev.id;
@@ -370,8 +401,8 @@ export function OrbitalUniverseStage({
         let targetMagY = 0;
         if (isTargeted && pointer.active && !coarsePointer && !dockHighlightIdRef.current) {
           const pullStrength = isDirectHover ? 0.14 : 0.12 * proximityStrength;
-          const rawPullX = (pointer.x - pt.x) * pullStrength;
-          const rawPullY = (pointer.y - pt.y) * pullStrength;
+          const rawPullX = (pointer.x - st.x) * pullStrength;
+          const rawPullY = (pointer.y - st.y) * pullStrength;
           const pullMag = Math.hypot(rawPullX, rawPullY);
           if (pullMag > MAX_MAGNETIC_PULL_PX) {
             const clampScale = MAX_MAGNETIC_PULL_PX / pullMag;
@@ -455,7 +486,7 @@ export function OrbitalUniverseStage({
   const svgWidth = stageSize.width;
   const svgHeight = stageSize.height;
   const centerX = svgWidth / 2;
-  const centerY = svgHeight / 2;
+  const centerY = svgHeight / 2 + stageSize.centerOffsetY;
   const xAspect = stageSize.isPortrait ? 0.84 : 1;
   const yAspect = stageSize.isPortrait ? 1.06 : 1;
 
@@ -524,7 +555,11 @@ export function OrbitalUniverseStage({
       </svg>
 
       {/* Shared central gravity core */}
-      <div className="orbit-core" aria-hidden="true">
+      <div
+        className="orbit-core"
+        style={{ transform: `translate(-50%, calc(-50% + ${stageSize.centerOffsetY}px))` }}
+        aria-hidden="true"
+      >
         <span className="orbit-core__glow" />
         <span className="orbit-core__ring orbit-core__ring--outer" />
         <span className="orbit-core__ring orbit-core__ring--inner" />
@@ -595,10 +630,19 @@ export function OrbitalUniverseStage({
                 <span className="dev-orb__orbit-ring" aria-hidden="true">
                   <span className="dev-orb__spark" />
                 </span>
-                <span className="dev-orb__sphere" aria-hidden="true">
+                <span
+                  className={`dev-orb__sphere${dev.photoUrl ? ' dev-orb__sphere--photo' : ''}`}
+                  aria-hidden="true"
+                >
+                  <DeveloperOrbMedia
+                    photoUrl={dev.photoUrl}
+                    initial={dev.initial}
+                    alt={dev.fullName}
+                    imgClassName="dev-orb__photo"
+                    initialClassName="dev-orb__initial"
+                  />
                   <span className="dev-orb__specular" />
                   <span className="dev-orb__inner-glow" />
-                  <span className="dev-orb__initial">{dev.initial}</span>
                 </span>
               </button>
 
@@ -657,7 +701,13 @@ export function OrbitalUniverseStage({
                 }}
               >
                 <span className="universe-dock__initial" aria-hidden="true">
-                  {dev.initial}
+                  <DeveloperOrbMedia
+                    photoUrl={dev.photoUrl}
+                    initial={dev.initial}
+                    alt=""
+                    imgClassName="universe-dock__photo"
+                    initialClassName="universe-dock__initial-char"
+                  />
                 </span>
                 <span className="universe-dock__name">{dev.shortName}</span>
               </button>

@@ -6,7 +6,6 @@ import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { ThemeMode } from '../../hooks/useTheme';
 import { DeveloperProfileStage } from './DeveloperProfileStage';
 import { OrbitalUniverseStage, type OrbScreenOffset } from './OrbitalUniverseStage';
-import './developers.css';
 
 interface DeveloperUniversePageProps {
   theme: ThemeMode;
@@ -31,18 +30,27 @@ export function DeveloperUniversePage({
     (developerId: string, originOffset: OrbScreenOffset) => {
       setSelectedOrigin(originOffset);
       setSelectedDeveloperId(developerId);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      }
     },
-    [],
+    [reducedMotion],
   );
 
   const handleBackToUniverse = useCallback(() => {
     setSelectedDeveloperId(null);
   }, []);
 
-  const handleSwitchDeveloper = useCallback((developerId: string) => {
-    setSelectedOrigin({ x: 0, y: -24 });
-    setSelectedDeveloperId(developerId);
-  }, []);
+  const handleSwitchDeveloper = useCallback(
+    (developerId: string) => {
+      setSelectedOrigin({ x: 0, y: -24 });
+      setSelectedDeveloperId(developerId);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      }
+    },
+    [reducedMotion],
+  );
 
   // Keyboard Escape navigation: Profile -> Orbital Universe -> Home Studio
   useEffect(() => {

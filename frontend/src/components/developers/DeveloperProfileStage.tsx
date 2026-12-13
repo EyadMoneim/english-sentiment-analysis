@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, Cpu, Layers, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { DEVELOPER_PROFILES, type DeveloperProfile } from '../../data/developers';
 import { ContributionOrbitGraph } from './ContributionOrbitGraph';
+import { DeveloperOrbMedia } from './DeveloperOrbMedia';
 import type { OrbScreenOffset } from './OrbitalUniverseStage';
 
 interface DeveloperProfileStageProps {
@@ -201,7 +202,13 @@ export function DeveloperProfileStage({
                   }}
                 >
                   <span className="dev-switch-pill__initial" aria-hidden="true">
-                    {member.initial}
+                    <DeveloperOrbMedia
+                      photoUrl={member.photoUrl}
+                      initial={member.initial}
+                      alt=""
+                      imgClassName="dev-switch-pill__photo"
+                      initialClassName="dev-switch-pill__initial-char"
+                    />
                   </span>
                   <span>{member.shortName}</span>
                 </button>

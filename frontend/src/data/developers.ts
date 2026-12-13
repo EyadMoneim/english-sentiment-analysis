@@ -46,6 +46,7 @@ export interface DeveloperOrbitConfig {
 export interface DeveloperProfile {
   id: string;
   initial: string;
+  photoUrl?: string;
   shortName: string;
   fullName: string;
   role: string;
@@ -74,6 +75,7 @@ export const DEVELOPER_PROFILES: readonly DeveloperProfile[] = [
   {
     id: 'eyad',
     initial: 'E',
+    photoUrl: 'https://f49838zn07.ufs.sh/f/kOegvl1c9uGzLQrV1iT6NyOw3KncvUAzSM9sq0CW7hZHprk2',
     shortName: 'Eyad',
     fullName: 'Eyad Moneim',
     role: 'Team Lead · Full-Stack & ML Integration',
@@ -416,6 +418,7 @@ export const DEVELOPER_PROFILES: readonly DeveloperProfile[] = [
   {
     id: 'sara',
     initial: 'S',
+    photoUrl: 'https://f49838zn07.ufs.sh/f/kOegvl1c9uGzi6R6NoJq9R8U6YBsmWV2TKhwcoutbQynxEXO',
     shortName: 'Sara',
     fullName: 'Sara Hisham Sawi',
     role: 'ML Engineer · BERT-base',
@@ -522,6 +525,7 @@ export const DEVELOPER_PROFILES: readonly DeveloperProfile[] = [
   {
     id: 'esmat',
     initial: 'E',
+    photoUrl: 'https://f49838zn07.ufs.sh/f/kOegvl1c9uGzTGcJEDu6efABPcTHCDOZtMqSdgYyXVm19ju4',
     shortName: 'Esmat',
     fullName: 'Ahmed Esmat',
     role: 'ML Engineer · ELECTRA-small',
@@ -628,6 +632,7 @@ export const DEVELOPER_PROFILES: readonly DeveloperProfile[] = [
   {
     id: 'abdelrahman',
     initial: 'A',
+    photoUrl: 'https://f49838zn07.ufs.sh/f/kOegvl1c9uGzagPgifw8r4ZDCU9p7Gvk1ERVcYjnFLqohytz',
     shortName: 'Abdelrahman',
     fullName: 'Abdelrahman Eslam',
     role: 'ML Engineer · RoBERTa-base',
