@@ -1,6 +1,7 @@
 import { Moon, PanelLeft, Sun } from 'lucide-react';
 import type { ThemeMode } from '../hooks/useTheme';
 import type { HealthResponse } from '../types/sentiment';
+import { DeveloperOrbTrigger, type PortalOrigin } from './developers/DeveloperOrbTrigger';
 
 interface MinimalChromeProps {
   sidebarOpen: boolean;
@@ -12,6 +13,8 @@ interface MinimalChromeProps {
   onRefreshHealth: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  reducedMotion: boolean;
+  onOpenDevelopers: (origin: PortalOrigin) => void;
 }
 
 function getHealthDescriptor(
@@ -62,6 +65,8 @@ export function MinimalChrome({
   onRefreshHealth,
   theme,
   onToggleTheme,
+  reducedMotion,
+  onOpenDevelopers,
 }: MinimalChromeProps) {
   const healthMeta = getHealthDescriptor(health, healthError, isLoadingHealth);
 
@@ -83,6 +88,8 @@ export function MinimalChrome({
             </span>
           ) : null}
         </button>
+
+        <DeveloperOrbTrigger onOpen={onOpenDevelopers} reducedMotion={reducedMotion} />
       </div>
 
       <div className="minimal-chrome__group">

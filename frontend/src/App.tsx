@@ -2,6 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiRequestError, predictSentiment } from './api/sentimentApi';
 import { MinimalChrome } from './components/MinimalChrome';
 import { ModelSpecsModal } from './components/ModelSpecsModal';
+import type { PortalOrigin } from './components/developers/DeveloperOrbTrigger';
+import {
+  DeveloperPortalOverlay,
+  type PortalTransitionPhase,
+} from './components/developers/DeveloperPortalOverlay';
+import { DeveloperUniversePage } from './components/developers/DeveloperUniversePage';
+import './components/developers/developers.css';
 import { PromptDock } from './components/prompt/PromptDock';
 import { ResultsBentoView } from './components/results/ResultsBentoView';
 import { ComparisonView } from './components/sidebar/ComparisonView';
@@ -60,6 +67,9 @@ export default function App() {
   const [workspace, setWorkspace] = useState<ActiveWorkspace>('analyze');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [specsModalOpen, setSpecsModalOpen] = useState(false);
+  const [portalPhase, setPortalPhase] = useState<PortalTransitionPhase>('idle');
+  const [portalOrigin, setPortalOrigin] = useState<PortalOrigin | null>(null);
+  const portalSwapTimerRef = useRef<number | null>(null);
 
   const [reviewText, setReviewText] = useState('');
   const [selectedModelId, setSelectedModelId] = useState('distilbert');
@@ -100,6 +110,9 @@ export default function App() {
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort();
+      if (portalSwapTimerRef.current !== null) {
+        window.clearTimeout(portalSwapTimerRef.current);
+      }
     };
   }, []);
 
@@ -323,6 +336,42 @@ export default function App() {
     }
   }, [activeRun]);
 
+  const handleOpenDevelopers = useCallback(
+    (origin: PortalOrigin) => {
+      if (portalSwapTimerRef.current !== null) {
+        window.clearTimeout(portalSwapTimerRef.current);
+      }
+      setSidebarOpen(false);
+      setSpecsModalOpen(false);
+      setPortalOrigin(origin);
+      setPortalPhase('entering');
+
+      const swapDelayMs = reducedMotion ? 60 : 190;
+      portalSwapTimerRef.current = window.setTimeout(() => {
+        setWorkspace('developers');
+        portalSwapTimerRef.current = null;
+      }, swapDelayMs);
+    },
+    [reducedMotion],
+  );
+
+  const handleExitDevelopers = useCallback(() => {
+    if (portalSwapTimerRef.current !== null) {
+      window.clearTimeout(portalSwapTimerRef.current);
+    }
+    setPortalPhase('exiting');
+
+    const swapDelayMs = reducedMotion ? 60 : 120;
+    portalSwapTimerRef.current = window.setTimeout(() => {
+      setWorkspace('analyze');
+      portalSwapTimerRef.current = null;
+    }, swapDelayMs);
+  }, [reducedMotion]);
+
+  const handlePortalComplete = useCallback(() => {
+    setPortalPhase('idle');
+  }, []);
+
   const isBusy = phase === 'squeezing' || phase === 'thinking';
   const showDockGlow =
     workspace === 'analyze' && (phase === 'idle' || phase === 'squeezing' || phase === 'error');
@@ -336,20 +385,31 @@ export default function App() {
         <span className="ambient-backdrop__grain" />
       </div>
 
-      <MinimalChrome
-        sidebarOpen={sidebarOpen}
-        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-        savedRunCount={runs.length}
-        health={health}
-        healthError={healthError}
-        isLoadingHealth={isLoadingHealth}
-        onRefreshHealth={() => void refreshHealth()}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-      />
+      {workspace !== 'developers' ? (
+        <MinimalChrome
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+          savedRunCount={runs.length}
+          health={health}
+          healthError={healthError}
+          isLoadingHealth={isLoadingHealth}
+          onRefreshHealth={() => void refreshHealth()}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          reducedMotion={reducedMotion}
+          onOpenDevelopers={handleOpenDevelopers}
+        />
+      ) : null}
 
       <main className="studio-main">
-        {workspace === 'compare' ? (
+        {workspace === 'developers' ? (
+          <DeveloperUniversePage
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            reducedMotion={reducedMotion}
+            onExitToHome={handleExitDevelopers}
+          />
+        ) : workspace === 'compare' ? (
           <ComparisonView
             runs={comparedRuns}
             backendModels={models}
@@ -439,6 +499,13 @@ export default function App() {
         isOpen={specsModalOpen}
         onClose={() => setSpecsModalOpen(false)}
         backendModels={models}
+      />
+
+      <DeveloperPortalOverlay
+        phase={portalPhase}
+        origin={portalOrigin}
+        reducedMotion={reducedMotion}
+        onComplete={handlePortalComplete}
       />
     </div>
   );

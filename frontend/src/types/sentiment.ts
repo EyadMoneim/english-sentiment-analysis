@@ -65,7 +65,7 @@ export type VisualEffortLabel = 'Low' | 'High' | 'Extra Max';
 
 export type AnalysisPhase = 'idle' | 'squeezing' | 'thinking' | 'results' | 'error';
 
-export type ActiveWorkspace = 'analyze' | 'compare';
+export type ActiveWorkspace = 'analyze' | 'compare' | 'developers';
 
 export interface SessionRunRecord {
   id: string;
