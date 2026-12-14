@@ -1,4 +1,4 @@
-"""FastAPI Application Entry point for local Transformer sentiment prediction"""
+"""FastAPI Application Entry point for local Transformer sentiment prediction...."""
 
 from __future__ import annotations
 
