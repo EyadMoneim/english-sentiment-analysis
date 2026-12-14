@@ -159,10 +159,12 @@ export function PromptDock({
 
     if (backendModels.length > 0) {
       // Surface enabled local models (DistilBERT, RoBERTa-base) first, preserving registry order within each group.
-      const ordered = [...backendModels].sort((a, b) => {
-        if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
-        return 0;
-      });
+      const ordered = backendModels
+        .filter((entry) => entry.id !== 'baseline-tfidf-logreg' && entry.type !== 'baseline')
+        .sort((a, b) => {
+          if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+          return 0;
+        });
       return ordered.map((entry) => {
         const isExecutable = Boolean(entry.enabled && entry.available && !healthError);
         const tag = isExecutable

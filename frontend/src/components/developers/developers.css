@@ -309,8 +309,9 @@
 .dev-universe__hero {
   position: fixed;
   top: 62px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   z-index: 20;
   width: min(560px, calc(100% - 36px));
   text-align: center;
@@ -415,6 +416,72 @@
 
 [data-theme='light'] .orbit-stage__track--r2 {
   stroke: rgba(var(--accent-purple-rgb), 0.16);
+}
+
+/* TA Mentor Left Orbit & Light-Fade Connection Lines */
+.orbit-stage__track--ta {
+  stroke: rgba(245, 185, 92, 0.28);
+  stroke-width: 1.05;
+}
+
+.orbit-stage__track--ta-outer {
+  stroke: rgba(245, 185, 92, 0.16);
+  stroke-dasharray: 3 6;
+}
+
+[data-theme='light'] .orbit-stage__track--ta {
+  stroke: rgba(217, 119, 6, 0.28);
+}
+
+[data-theme='light'] .orbit-stage__track--ta-outer {
+  stroke: rgba(217, 119, 6, 0.18);
+}
+
+.ta-connection-line {
+  fill: none;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  transition: opacity 220ms ease;
+}
+
+.ta-link-stop--start {
+  stop-color: #fbbf24;
+  stop-opacity: 0.56;
+}
+
+.ta-link-stop--mid {
+  stop-color: #c4b5fd;
+  stop-opacity: 0.28;
+}
+
+.ta-link-stop--fade {
+  stop-color: #8b5cf6;
+  stop-opacity: 0.09;
+}
+
+.ta-link-stop--end {
+  stop-color: #8b5cf6;
+  stop-opacity: 0;
+}
+
+[data-theme='light'] .ta-link-stop--start {
+  stop-color: #d97706;
+  stop-opacity: 0.48;
+}
+
+[data-theme='light'] .ta-link-stop--mid {
+  stop-color: #7c3aed;
+  stop-opacity: 0.24;
+}
+
+[data-theme='light'] .ta-link-stop--fade {
+  stop-color: #6d28d9;
+  stop-opacity: 0.08;
+}
+
+[data-theme='light'] .ta-link-stop--end {
+  stop-color: #6d28d9;
+  stop-opacity: 0;
 }
 
 /* Central Shared Gravity Core */
@@ -655,19 +722,20 @@
   pointer-events: none;
 }
 
-.dev-orb__sphere--photo .dev-orb__specular {
-  z-index: 2;
-  opacity: 0.65;
+.dev-orb__sphere--photo {
+  background: var(--bg-surface, #0a0a0f);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.8);
 }
 
+.dev-orb-anchor--targeted .dev-orb__sphere--photo {
+  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.86);
+}
+
+.dev-orb__sphere--photo .dev-orb__specular,
 .dev-orb__sphere--photo .dev-orb__inner-glow {
-  inset: 0;
-  z-index: 2;
-  background: radial-gradient(
-    circle at 50% 50%,
-    transparent 52%,
-    rgba(var(--dev-glow-rgb, var(--accent-purple-rgb)), 0.36) 100%
-  );
+  display: none;
 }
 
 .dev-orb__initial {
@@ -787,6 +855,70 @@
 .dev-orb__callout--direct .dev-orb__hint {
   opacity: 1;
   max-height: 18px;
+}
+
+/* TA Mentor Badge (always-legible left mentor label) */
+.ta-orb-anchor .dev-orb__sphere {
+  border-color: rgba(245, 185, 92, 0.54);
+}
+
+.ta-orb-anchor.dev-orb-anchor--targeted .dev-orb__sphere {
+  border-color: rgba(251, 191, 36, 0.86);
+}
+
+.ta-orb__badge {
+  position: absolute;
+  left: 0;
+  top: 50px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(245, 185, 92, 0.26);
+  background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+  white-space: nowrap;
+  transition:
+    border-color 200ms ease,
+    transform 220ms var(--ease-out-studio),
+    box-shadow 220ms ease;
+}
+
+.ta-orb__badge--active {
+  border-color: rgba(251, 191, 36, 0.6);
+  transform: translateX(-50%) translateY(2px);
+}
+
+.ta-orb__name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.ta-orb__role {
+  font-size: 0.66rem;
+  color: #fbbf24;
+  line-height: 1.25;
+}
+
+[data-theme='light'] .ta-orb-anchor .dev-orb__sphere {
+  border-color: rgba(217, 119, 6, 0.44);
+}
+
+[data-theme='light'] .ta-orb__badge {
+  border-color: rgba(217, 119, 6, 0.28);
+}
+
+[data-theme='light'] .ta-orb__role {
+  color: #b45309;
 }
 
 /* Bottom Constellation Quick-Select Dock */
@@ -1257,19 +1389,14 @@
   pointer-events: none;
 }
 
-.profile-orb__sphere--photo .profile-orb__specular {
-  z-index: 2;
-  opacity: 0.62;
+.profile-orb__sphere--photo {
+  background: var(--bg-surface, #09090e);
+  box-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.85);
 }
 
+.profile-orb__sphere--photo .profile-orb__specular,
 .profile-orb__sphere--photo .profile-orb__core-glow {
-  inset: 0;
-  z-index: 2;
-  background: radial-gradient(
-    circle at 50% 50%,
-    transparent 54%,
-    rgba(var(--dev-glow-rgb, var(--accent-purple-rgb)), 0.38) 100%
-  );
+  display: none;
 }
 
 .profile-orb__initial {

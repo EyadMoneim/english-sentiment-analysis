@@ -91,7 +91,7 @@ export function DeveloperUniversePage({
 
         <div className="dev-universe__bar-group">
           <span className="dev-universe__count mono" aria-hidden="true">
-            {DEVELOPER_PROFILES.length} Orbits
+            {DEVELOPER_PROFILES.length} Devs · 1 TA
           </span>
           <button
             type="button"

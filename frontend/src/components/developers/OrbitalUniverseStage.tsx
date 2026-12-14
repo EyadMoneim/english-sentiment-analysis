@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEVELOPER_PROFILES, type DeveloperProfile } from '../../data/developers';
+import { DEVELOPER_PROFILES, TA_MENTOR, type DeveloperProfile } from '../../data/developers';
 import { DeveloperOrbMedia } from './DeveloperOrbMedia';
 
 export interface OrbScreenOffset {
@@ -64,6 +64,51 @@ const RING_SPECS = [
   { ring: 2, radiusX: 1.15, radiusY: 0.86, tiltDeg: -8.0 },
 ] as const;
 
+interface TaAnchorMetrics {
+  cx: number;
+  cy: number;
+  orbitRx: number;
+  orbitRy: number;
+  glideRx: number;
+  glideRy: number;
+}
+
+function computeTaAnchor(
+  width: number,
+  height: number,
+  baseRadius: number,
+  centerOffsetY: number,
+  isPortrait: boolean,
+): TaAnchorMetrics {
+  const outerRx = 1.15 * baseRadius * (isPortrait ? 0.84 : 1);
+  const outerRy = 0.86 * baseRadius * (isPortrait ? 1.06 : 1);
+
+  if (isPortrait) {
+    const cx = -Math.min(width / 2 - 62, Math.max(78, outerRx * 0.68));
+    const cy = Math.max(-height / 2 + 178, centerOffsetY - outerRy - 62);
+    return { cx, cy, orbitRx: 44, orbitRy: 38, glideRx: 6, glideRy: 5 };
+  }
+
+  const leftSpace = Math.max(0, width / 2 - outerRx);
+  const gap = Math.min(155, Math.max(84, leftSpace * 0.46));
+  const cx = -Math.min(width / 2 - 84, outerRx + gap);
+  return {
+    cx,
+    cy: centerOffsetY,
+    orbitRx: 58,
+    orbitRy: 48,
+    glideRx: 9,
+    glideRy: 7,
+  };
+}
+
+function computeTaPoint(anchor: TaAnchorMetrics, angle: number): { x: number; y: number } {
+  return {
+    x: anchor.cx + Math.cos(angle) * anchor.glideRx,
+    y: anchor.cy + Math.sin(angle) * anchor.glideRy,
+  };
+}
+
 function computeOrbitalPoint(
   dev: DeveloperProfile,
   angle: number,
@@ -93,9 +138,24 @@ export function OrbitalUniverseStage({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const orbNodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const haloNodeRefs = useRef<Record<string, HTMLSpanElement | null>>({});
+  const taNodeRef = useRef<HTMLDivElement | null>(null);
+  const taHaloRef = useRef<HTMLSpanElement | null>(null);
+  const taLineRefs = useRef<Record<string, SVGLineElement | null>>({});
+  const taGradRefs = useRef<Record<string, SVGLinearGradientElement | null>>({});
 
   // Mutable animation state kept strictly outside React state to guarantee 60fps zero-re-render frames
   const runtimeRef = useRef<Record<string, OrbRuntimeState>>({});
+  const taRuntimeRef = useRef({
+    angle: 0.45,
+    x: -380,
+    y: 22,
+    magX: 0,
+    magY: 0,
+    scale: 1,
+    opacity: 1,
+    haloOpacity: 0.46,
+    haloScale: 1,
+  });
   const stageMetricsRef = useRef({
     width: 960,
     height: 640,
@@ -111,6 +171,8 @@ export function OrbitalUniverseStage({
   const hoveredIdRef = useRef<string | null>(null);
   const focusedIdRef = useRef<string | null>(null);
   const dockHighlightIdRef = useRef<string | null>(null);
+  const taHoveredRef = useRef(false);
+  const taFocusedRef = useRef(false);
   const timeScaleRef = useRef(1);
   const activeTargetRef = useRef<{ id: string | null; direct: boolean }>({
     id: null,
@@ -129,6 +191,7 @@ export function OrbitalUniverseStage({
     id: null,
     direct: false,
   });
+  const [taActive, setTaActive] = useState(false);
 
   const isProfileOpen = selectedDeveloperId !== null;
 
@@ -153,15 +216,68 @@ export function OrbitalUniverseStage({
     }
   }, []);
 
+  const syncTaConnectionLine = useCallback(
+    (
+      devId: string,
+      taSvgX: number,
+      taSvgY: number,
+      devSvgX: number,
+      devSvgY: number,
+      opacity: number,
+    ) => {
+      const line = taLineRefs.current[devId];
+      if (line) {
+        line.setAttribute('x1', taSvgX.toFixed(1));
+        line.setAttribute('y1', taSvgY.toFixed(1));
+        line.setAttribute('x2', devSvgX.toFixed(1));
+        line.setAttribute('y2', devSvgY.toFixed(1));
+        line.style.opacity = opacity.toFixed(3);
+      }
+      const grad = taGradRefs.current[devId];
+      if (grad) {
+        grad.setAttribute('x1', taSvgX.toFixed(1));
+        grad.setAttribute('y1', taSvgY.toFixed(1));
+        grad.setAttribute('x2', devSvgX.toFixed(1));
+        grad.setAttribute('y2', devSvgY.toFixed(1));
+      }
+    },
+    [],
+  );
+
   // Apply computed transforms directly to DOM nodes (composite-only transform & opacity)
   const applyStaticPositions = useCallback(
     (
+      width: number,
+      height: number,
       baseRadius: number,
       centerOffsetY: number,
       isPortrait: boolean,
       highlightId: string | null,
+      isTaHighlighted: boolean,
       isDimmedMode: boolean,
     ) => {
+      const taAnchor = computeTaAnchor(width, height, baseRadius, centerOffsetY, isPortrait);
+      const taPt = computeTaPoint(taAnchor, taRuntimeRef.current.angle);
+      const taSt = taRuntimeRef.current;
+      taSt.x = taPt.x;
+      taSt.y = taPt.y;
+
+      const taEl = taNodeRef.current;
+      if (taEl) {
+        const taScale = isDimmedMode ? 0.8 : isTaHighlighted ? 1.12 : 1;
+        const taOpacity = isDimmedMode ? (selectedDeveloperId === TA_MENTOR.id ? 0 : 0.18) : 1;
+        taEl.style.transform = `translate3d(${taSt.x.toFixed(2)}px, ${taSt.y.toFixed(2)}px, 0) scale(${taScale.toFixed(3)})`;
+        taEl.style.opacity = taOpacity.toFixed(3);
+        taEl.style.zIndex = isTaHighlighted ? '26' : '18';
+      }
+      if (taHaloRef.current) {
+        taHaloRef.current.style.opacity = (isTaHighlighted ? 0.92 : 0.46).toFixed(3);
+        taHaloRef.current.style.transform = `scale(${(isTaHighlighted ? 1.24 : 1).toFixed(3)})`;
+      }
+
+      const taSvgX = width / 2 + taSt.x;
+      const taSvgY = height / 2 + taSt.y;
+
       for (const dev of DEVELOPER_PROFILES) {
         const state = runtimeRef.current[dev.id];
         if (!state) continue;
@@ -205,9 +321,27 @@ export function OrbitalUniverseStage({
           halo.style.opacity = (isHighlighted ? 0.95 : 0.42).toFixed(3);
           halo.style.transform = `scale(${(isHighlighted ? 1.28 : 1).toFixed(3)})`;
         }
+
+        const lineOpacity = isDimmedMode
+          ? 0.16
+          : isTaHighlighted
+            ? 0.95
+            : isHighlighted
+              ? 1
+              : isOtherHighlighted
+                ? 0.22
+                : 0.68;
+        syncTaConnectionLine(
+          dev.id,
+          taSvgX,
+          taSvgY,
+          width / 2 + tx,
+          height / 2 + ty,
+          lineOpacity,
+        );
       }
     },
-    [selectedDeveloperId],
+    [selectedDeveloperId, syncTaConnectionLine],
   );
 
   // Measure orbital stage container responsively with safe top/bottom clearance
@@ -227,25 +361,27 @@ export function OrbitalUniverseStage({
       const usableHalfH = Math.max(96, (height - topSafe - bottomSafe) / 2);
       const centerOffsetY = Math.round((topSafe - bottomSafe) / 2);
 
+      const leftReserve = !isPortrait && width < 1080 ? 130 : 0;
       const maxFromH = Math.max(96, (usableHalfH - 34) / (isPortrait ? 0.92 : 0.88));
       const maxFromW = isPortrait
         ? Math.max(100, (width - 88) / 2 / (1.15 * 0.84))
-        : Math.max(120, (width - 140) / 2 / 1.15);
+        : Math.max(115, (width - 140 - leftReserve) / 2 / 1.15);
 
       const baseRadius = Math.min(maxFromW, maxFromH, isPortrait ? 162 : 232);
 
       stageMetricsRef.current = { width, height, baseRadius, centerOffsetY, isPortrait };
       setStageSize({ width, height, baseRadius, centerOffsetY, isPortrait });
 
-      if (reducedMotion || isProfileOpen) {
-        applyStaticPositions(
-          baseRadius,
-          centerOffsetY,
-          isPortrait,
-          hoveredIdRef.current ?? focusedIdRef.current ?? dockHighlightIdRef.current,
-          isProfileOpen,
-        );
-      }
+      applyStaticPositions(
+        width,
+        height,
+        baseRadius,
+        centerOffsetY,
+        isPortrait,
+        hoveredIdRef.current ?? focusedIdRef.current ?? dockHighlightIdRef.current,
+        taHoveredRef.current || taFocusedRef.current,
+        isProfileOpen,
+      );
     };
 
     updateMetrics();
@@ -292,16 +428,19 @@ export function OrbitalUniverseStage({
   // When reducedMotion or profile view is active, settle static/background constellation without running continuous rAF
   useEffect(() => {
     if (!reducedMotion && !isProfileOpen) return undefined;
-    const { baseRadius, centerOffsetY, isPortrait } = stageMetricsRef.current;
+    const { width, height, baseRadius, centerOffsetY, isPortrait } = stageMetricsRef.current;
     applyStaticPositions(
+      width,
+      height,
       baseRadius,
       centerOffsetY,
       isPortrait,
       activeTarget.id,
+      taActive,
       isProfileOpen,
     );
     return undefined;
-  }, [reducedMotion, isProfileOpen, activeTarget.id, applyStaticPositions]);
+  }, [reducedMotion, isProfileOpen, activeTarget.id, taActive, applyStaticPositions]);
 
   // Continuous 60fps orbital physics + magnetic proximity damping loop
   useEffect(() => {
@@ -327,15 +466,25 @@ export function OrbitalUniverseStage({
       const dt = Math.min(Math.max((now - lastTime) / 1000, 0.001), 0.05);
       lastTime = now;
 
-      const { baseRadius, centerOffsetY, isPortrait } = stageMetricsRef.current;
+      const { width, height, baseRadius, centerOffsetY, isPortrait } = stageMetricsRef.current;
       const pointer = pointerRef.current;
       const directId = hoveredIdRef.current ?? focusedIdRef.current ?? dockHighlightIdRef.current;
+      const taDirect = taHoveredRef.current || taFocusedRef.current;
 
       // 1. Determine closest orb to pointer for magnetic proximity
       let closestId: string | null = directId;
       let closestDist = directId ? 0 : Infinity;
+      let taTargeted = taDirect;
 
-      if (!directId && pointer.active && !coarsePointer) {
+      if (!directId && !taDirect && pointer.active && !coarsePointer) {
+        const taDist = Math.hypot(
+          pointer.x - taRuntimeRef.current.x,
+          pointer.y - taRuntimeRef.current.y,
+        );
+        if (taDist < PROXIMITY_RADIUS_PX * 0.82) {
+          closestDist = taDist;
+          taTargeted = true;
+        }
         for (const dev of DEVELOPER_PROFILES) {
           const st = runtimeRef.current[dev.id];
           if (!st) continue;
@@ -345,15 +494,16 @@ export function OrbitalUniverseStage({
           if (dist < PROXIMITY_RADIUS_PX && dist < closestDist) {
             closestDist = dist;
             closestId = dev.id;
+            taTargeted = false;
           }
         }
       }
 
       // Compute proximity intensity (0 = idle, 1 = right over orb)
       let proximityStrength = 0;
-      if (directId) {
+      if (directId || taDirect) {
         proximityStrength = 1;
-      } else if (closestId !== null && closestDist < PROXIMITY_RADIUS_PX) {
+      } else if ((closestId !== null || taTargeted) && closestDist < PROXIMITY_RADIUS_PX) {
         const linear = Math.max(0, Math.min(1, 1 - closestDist / PROXIMITY_RADIUS_PX));
         // Smoothstep curve for organic magnetic feel
         proximityStrength = linear * linear * (3 - 2 * linear);
@@ -370,17 +520,71 @@ export function OrbitalUniverseStage({
         activeTargetRef.current = { id: closestId, direct: isDirectHover };
         setActiveTarget({ id: closestId, direct: isDirectHover });
       }
+      setTaActive((prev) => (prev === taTargeted ? prev : taTargeted));
 
       // 2. Smoothly damp global orbital speed (never abruptly freezing)
-      const targetTimeScale = isDirectHover
-        ? 0.035
+      const targetTimeScale = isDirectHover || taDirect
+        ? taDirect
+          ? 0.32
+          : 0.035
         : closestId !== null
           ? 1 - proximityStrength * 0.84
-          : 1;
+          : taTargeted
+            ? 1 - proximityStrength * 0.45
+            : 1;
       const speedLerp = 1 - Math.exp(-dt * 6.5);
       timeScaleRef.current += (targetTimeScale - timeScaleRef.current) * speedLerp;
 
       const orbLerp = 1 - Math.exp(-dt * 10);
+
+      // 2b. Advance AbdulRahman's left mentor orbit & position
+      const taAnchor = computeTaAnchor(width, height, baseRadius, centerOffsetY, isPortrait);
+      const taSt = taRuntimeRef.current;
+      taSt.angle += 0.22 * timeScaleRef.current * dt;
+      const taPt = computeTaPoint(taAnchor, taSt.angle);
+      taSt.x = taPt.x;
+      taSt.y = taPt.y;
+
+      let taTargetMagX = 0;
+      let taTargetMagY = 0;
+      if (taTargeted && pointer.active && !coarsePointer) {
+        const taPullStrength = taDirect ? 0.12 : 0.1 * proximityStrength;
+        const rawPullX = (pointer.x - taSt.x) * taPullStrength;
+        const rawPullY = (pointer.y - taSt.y) * taPullStrength;
+        const pullMag = Math.hypot(rawPullX, rawPullY);
+        if (pullMag > MAX_MAGNETIC_PULL_PX * 0.75) {
+          const clampScale = (MAX_MAGNETIC_PULL_PX * 0.75) / pullMag;
+          taTargetMagX = rawPullX * clampScale;
+          taTargetMagY = rawPullY * clampScale;
+        } else {
+          taTargetMagX = rawPullX;
+          taTargetMagY = rawPullY;
+        }
+      }
+
+      const taTargetScale = taTargeted ? (taDirect ? 1.14 : 1.08) : 1;
+      const taTargetHaloOpacity = taTargeted ? 0.94 : 0.46;
+      const taTargetHaloScale = taTargeted ? 1.24 : 1;
+      taSt.magX += (taTargetMagX - taSt.magX) * orbLerp;
+      taSt.magY += (taTargetMagY - taSt.magY) * orbLerp;
+      taSt.scale += (taTargetScale - taSt.scale) * orbLerp;
+      taSt.haloOpacity += (taTargetHaloOpacity - taSt.haloOpacity) * orbLerp;
+      taSt.haloScale += (taTargetHaloScale - taSt.haloScale) * orbLerp;
+
+      const taFinalX = taSt.x + taSt.magX;
+      const taFinalY = taSt.y + taSt.magY;
+      if (taNodeRef.current) {
+        taNodeRef.current.style.transform = `translate3d(${taFinalX.toFixed(2)}px, ${taFinalY.toFixed(2)}px, 0) scale(${taSt.scale.toFixed(3)})`;
+        taNodeRef.current.style.opacity = '1';
+        taNodeRef.current.style.zIndex = taTargeted ? '26' : '18';
+      }
+      if (taHaloRef.current) {
+        taHaloRef.current.style.opacity = taSt.haloOpacity.toFixed(3);
+        taHaloRef.current.style.transform = `scale(${taSt.haloScale.toFixed(3)})`;
+      }
+
+      const taSvgX = width / 2 + taFinalX;
+      const taSvgY = height / 2 + taFinalY;
 
       // 3. Advance orbits and apply magnetic interpolation directly to DOM refs
       for (const dev of DEVELOPER_PROFILES) {
@@ -443,10 +647,10 @@ export function OrbitalUniverseStage({
         st.haloOpacity += (targetHaloOpacity - st.haloOpacity) * orbLerp;
         st.haloScale += (targetHaloScale - st.haloScale) * orbLerp;
 
+        const finalX = st.x + st.magX;
+        const finalY = st.y + st.magY;
         const el = orbNodeRefs.current[dev.id];
         if (el) {
-          const finalX = st.x + st.magX;
-          const finalY = st.y + st.magY;
           el.style.transform = `translate3d(${finalX.toFixed(2)}px, ${finalY.toFixed(2)}px, 0) scale(${st.scale.toFixed(3)})`;
           el.style.opacity = st.opacity.toFixed(3);
           el.style.zIndex = isTargeted ? '25' : String(Math.round(10 + (pt.z + 1) * 5));
@@ -457,6 +661,22 @@ export function OrbitalUniverseStage({
           haloEl.style.opacity = st.haloOpacity.toFixed(3);
           haloEl.style.transform = `scale(${st.haloScale.toFixed(3)})`;
         }
+
+        const lineOpacity = taTargeted
+          ? 0.96
+          : isTargeted
+            ? 0.96
+            : isOtherTargeted
+              ? 0.22
+              : 0.68;
+        syncTaConnectionLine(
+          dev.id,
+          taSvgX,
+          taSvgY,
+          width / 2 + finalX,
+          height / 2 + finalY,
+          lineOpacity,
+        );
       }
     };
 
@@ -466,7 +686,7 @@ export function OrbitalUniverseStage({
       window.cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [reducedMotion, coarsePointer, isProfileOpen]);
+  }, [reducedMotion, coarsePointer, isProfileOpen, syncTaConnectionLine]);
 
   const handleSelect = useCallback(
     (devId: string) => {
@@ -477,11 +697,27 @@ export function OrbitalUniverseStage({
       hoveredIdRef.current = null;
       focusedIdRef.current = null;
       dockHighlightIdRef.current = null;
+      taHoveredRef.current = false;
+      taFocusedRef.current = false;
+      setTaActive(false);
       setActiveTarget({ id: null, direct: false });
       onSelectDeveloper(devId, offset);
     },
     [onSelectDeveloper],
   );
+
+  const handleSelectTa = useCallback(() => {
+    const st = taRuntimeRef.current;
+    const offset: OrbScreenOffset = { x: st.x + st.magX, y: st.y + st.magY };
+    taHoveredRef.current = false;
+    taFocusedRef.current = false;
+    hoveredIdRef.current = null;
+    focusedIdRef.current = null;
+    dockHighlightIdRef.current = null;
+    setTaActive(false);
+    setActiveTarget({ id: null, direct: false });
+    onSelectDeveloper(TA_MENTOR.id, offset);
+  }, [onSelectDeveloper]);
 
   const svgWidth = stageSize.width;
   const svgHeight = stageSize.height;
@@ -489,6 +725,15 @@ export function OrbitalUniverseStage({
   const centerY = svgHeight / 2 + stageSize.centerOffsetY;
   const xAspect = stageSize.isPortrait ? 0.84 : 1;
   const yAspect = stageSize.isPortrait ? 1.06 : 1;
+  const taAnchor = computeTaAnchor(
+    svgWidth,
+    svgHeight,
+    stageSize.baseRadius,
+    stageSize.centerOffsetY,
+    stageSize.isPortrait,
+  );
+  const taCenterSvgX = centerX + taAnchor.cx;
+  const taCenterSvgY = svgHeight / 2 + taAnchor.cy;
 
   return (
     <div
@@ -515,7 +760,7 @@ export function OrbitalUniverseStage({
         ))}
       </div>
 
-      {/* Concentric tilted orbital paths */}
+      {/* Concentric tilted orbital paths + TA connection lines */}
       <svg
         className="orbit-stage__tracks"
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
@@ -528,6 +773,30 @@ export function OrbitalUniverseStage({
             <stop offset="55%" stopColor="rgba(var(--accent-purple-rgb), 0.04)" />
             <stop offset="100%" stopColor="rgba(var(--accent-purple-rgb), 0)" />
           </radialGradient>
+          <radialGradient id="ta-core-ambient" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={`rgba(${TA_MENTOR.orbit.glowHue}, 0.18)`} />
+            <stop offset="55%" stopColor={`rgba(${TA_MENTOR.orbit.glowHue}, 0.05)`} />
+            <stop offset="100%" stopColor={`rgba(${TA_MENTOR.orbit.glowHue}, 0)`} />
+          </radialGradient>
+          {DEVELOPER_PROFILES.map((dev) => (
+            <linearGradient
+              key={dev.id}
+              id={`ta-link-grad-${dev.id}`}
+              ref={(el) => {
+                taGradRefs.current[dev.id] = el;
+              }}
+              gradientUnits="userSpaceOnUse"
+              x1={taCenterSvgX}
+              y1={taCenterSvgY}
+              x2={centerX}
+              y2={centerY}
+            >
+              <stop offset="0%" className="ta-link-stop ta-link-stop--start" />
+              <stop offset="36%" className="ta-link-stop ta-link-stop--mid" />
+              <stop offset="74%" className="ta-link-stop ta-link-stop--fade" />
+              <stop offset="100%" className="ta-link-stop ta-link-stop--end" />
+            </linearGradient>
+          ))}
         </defs>
 
         <circle
@@ -535,6 +804,13 @@ export function OrbitalUniverseStage({
           cy={centerY}
           r={Math.max(120, stageSize.baseRadius * 1.1)}
           fill="url(#universe-core-ambient)"
+        />
+
+        <circle
+          cx={taCenterSvgX}
+          cy={taCenterSvgY}
+          r={Math.max(82, taAnchor.orbitRx * 1.6)}
+          fill="url(#ta-core-ambient)"
         />
 
         {RING_SPECS.map((spec) => {
@@ -552,6 +828,40 @@ export function OrbitalUniverseStage({
             />
           );
         })}
+
+        {/* Dedicated left orbit for TA AbdulRahman */}
+        <ellipse
+          className="orbit-stage__track orbit-stage__track--ta"
+          cx={taCenterSvgX}
+          cy={taCenterSvgY}
+          rx={taAnchor.orbitRx}
+          ry={taAnchor.orbitRy}
+          transform={`rotate(-12 ${taCenterSvgX} ${taCenterSvgY})`}
+        />
+        <ellipse
+          className="orbit-stage__track orbit-stage__track--ta-outer"
+          cx={taCenterSvgX}
+          cy={taCenterSvgY}
+          rx={taAnchor.orbitRx + 15}
+          ry={taAnchor.orbitRy + 12}
+          transform={`rotate(8 ${taCenterSvgX} ${taCenterSvgY})`}
+        />
+
+        {/* Light-fade connection lines from TA AbdulRahman to each developer orb */}
+        {DEVELOPER_PROFILES.map((dev) => (
+          <line
+            key={`ta-link-${dev.id}`}
+            ref={(el) => {
+              taLineRefs.current[dev.id] = el;
+            }}
+            className="ta-connection-line"
+            x1={taCenterSvgX}
+            y1={taCenterSvgY}
+            x2={centerX}
+            y2={centerY}
+            stroke={`url(#ta-link-grad-${dev.id})`}
+          />
+        ))}
       </svg>
 
       {/* Shared central gravity core */}
@@ -658,6 +968,78 @@ export function OrbitalUniverseStage({
             </div>
           );
         })}
+
+        {/* TA AbdulRahman Mentor Orbit on the Left */}
+        <div
+          ref={taNodeRef}
+          className={`dev-orb-anchor ta-orb-anchor${taActive ? ' dev-orb-anchor--targeted' : ''}`}
+        >
+          <button
+            type="button"
+            className="dev-orb ta-orb"
+            style={
+              {
+                '--dev-glow-rgb': TA_MENTOR.orbit.glowHue,
+                '--dev-rim-tint': TA_MENTOR.orbit.rimTint,
+              } as React.CSSProperties
+            }
+            tabIndex={isProfileOpen ? -1 : 0}
+            aria-label={`${TA_MENTOR.fullName} — ${TA_MENTOR.role}. Explore info page.`}
+            onClick={handleSelectTa}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'touch') return;
+              taHoveredRef.current = true;
+              if (reducedMotion) setTaActive(true);
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'touch') return;
+              taHoveredRef.current = false;
+              if (reducedMotion) {
+                setTaActive(taFocusedRef.current);
+              }
+            }}
+            onFocus={() => {
+              taFocusedRef.current = true;
+              setTaActive(true);
+            }}
+            onBlur={() => {
+              taFocusedRef.current = false;
+              if (reducedMotion) {
+                setTaActive(taHoveredRef.current);
+              }
+            }}
+          >
+            <span
+              ref={taHaloRef}
+              className="dev-orb__halo ta-orb__halo"
+              aria-hidden="true"
+            />
+            <span className="dev-orb__orbit-ring ta-orb__orbit-ring" aria-hidden="true">
+              <span className="dev-orb__spark" />
+            </span>
+            <span className="dev-orb__sphere dev-orb__sphere--photo" aria-hidden="true">
+              <DeveloperOrbMedia
+                photoUrl={TA_MENTOR.photoUrl}
+                initial={TA_MENTOR.initial}
+                alt={TA_MENTOR.fullName}
+                imgClassName="dev-orb__photo"
+                initialClassName="dev-orb__initial"
+              />
+              <span className="dev-orb__specular" />
+              <span className="dev-orb__inner-glow" />
+            </span>
+          </button>
+
+          <div
+            className={`ta-orb__badge${taActive ? ' ta-orb__badge--active' : ''}`}
+            aria-hidden="true"
+          >
+            <span className="ta-orb__name">{TA_MENTOR.shortName}</span>
+            <span className="ta-orb__role mono">
+              {taActive ? 'Explore Info Page' : 'Teaching Assistant'}
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* Bottom quick-access constellation bar (especially helpful on touch/mobile & keyboard) */}

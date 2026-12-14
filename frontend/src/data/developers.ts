@@ -47,6 +47,7 @@ export interface DeveloperProfile {
   id: string;
   initial: string;
   photoUrl?: string;
+  isTa?: boolean;
   shortName: string;
   fullName: string;
   role: string;
@@ -200,6 +201,7 @@ export const DEVELOPER_PROFILES: readonly DeveloperProfile[] = [
   {
     id: 'moatasem',
     initial: 'M',
+    photoUrl: 'https://f49838zn07.ufs.sh/f/kOegvl1c9uGzcBNqRPZXYhj9erqFImbnx3aoEKvNwVM6dgzH',
     shortName: 'Moatasem',
     fullName: 'Moatasem Mohammed',
     role: 'ML Engineer · DeBERTa-v3-small',
@@ -306,6 +308,7 @@ export const DEVELOPER_PROFILES: readonly DeveloperProfile[] = [
   {
     id: 'hatem',
     initial: 'H',
+    photoUrl: 'https://f49838zn07.ufs.sh/f/kOegvl1c9uGzJ5NXZani1xwjWVScBZvCYpaq0ug8k9I32GAK',
     shortName: 'Hatem',
     fullName: 'Ahmed Hatem',
     role: 'ML Engineer · ALBERT-base-v2',
@@ -738,7 +741,115 @@ export const DEVELOPER_PROFILES: readonly DeveloperProfile[] = [
   },
 ] as const;
 
+export const TA_MENTOR: DeveloperProfile = {
+  id: 'ta-abdulrahman',
+  initial: 'A',
+  photoUrl: 'https://f49838zn07.ufs.sh/f/kOegvl1c9uGzlcSiFHiAeYozVjrabNDtZ1g7PBx4qfcUMOKI',
+  isTa: true,
+  shortName: 'TA.AbdulRahman',
+  fullName: 'TA.AbdulRahman',
+  role: 'Teaching Assistant · Project Reviewer',
+  modelId: 'project-discussion',
+  modelName: 'Project Discussion',
+  modelSummary: 'Evaluation · Architecture · Mentorship',
+  intro:
+    'Teaching Assistant overseeing the technical discussion, evaluation, and architectural review of Sentiment Studio—guiding the six-member team across the shared IMDB pipeline, local Transformer benchmarks, and full-stack offline inference delivery.',
+  expertise: [
+    'Project Evaluation',
+    'NLP & AI Mentorship',
+    'Technical Discussion',
+    'Architecture Review',
+  ],
+  contributions: [
+    {
+      id: 'ta-pipeline-review',
+      category: 'Dataset & Methodology',
+      title: 'Shared Pipeline & Split Review',
+      description:
+        'Evaluates the leakage-safe 50,000-sample IMDB train/validation/test split and preprocessing consistency across every team experiment.',
+      evidence: 'Shared 35k / 5k / 10k IMDB Benchmark',
+    },
+    {
+      id: 'ta-model-discussion',
+      category: 'Transformer Suite',
+      title: 'Six-Model Comparison & Tradeoffs',
+      description:
+        'Discusses accuracy, macro F1, inference latency, and model footprint tradeoffs across DistilBERT, ELECTRA-small, BERT Base, RoBERTa-base, ALBERT-base-v2, and DeBERTa-v3-small.',
+      evidence: '6 Fine-Tuned Local Checkpoints',
+    },
+    {
+      id: 'ta-system-review',
+      category: 'System Architecture',
+      title: 'Offline Full-Stack Delivery Check',
+      description:
+        'Reviews the local FastAPI inference server, hardware-aware CUDA/CPU runtime, and interactive Sentiment Studio frontend experience.',
+      evidence: 'FastAPI Backend + React Studio UI',
+    },
+  ],
+  orbitNodes: [
+    {
+      id: 'ta-node-discussion',
+      label: 'Project Discussion',
+      category: 'Final Review',
+      description:
+        'Leads the Sentiment Studio technical discussion covering methodology, model results, and live inference.',
+      metric: '6-Member Team Review',
+      angleDeg: -138,
+      radiusScale: 0.96,
+    },
+    {
+      id: 'ta-node-pipeline',
+      label: 'Pipeline Integrity',
+      category: 'Methodology',
+      description:
+        'Verifies unified split integrity and fair cross-model evaluation without data leakage.',
+      metric: '50,000 IMDB Reviews',
+      angleDeg: -38,
+      radiusScale: 1.0,
+    },
+    {
+      id: 'ta-node-models',
+      label: 'Transformer Suite',
+      category: 'Model Evaluation',
+      description:
+        'Assesses precision, recall, F1, and speed tradeoffs across all six fine-tuned Transformer architectures.',
+      metric: 'Up to 94.79% F1',
+      angleDeg: 38,
+      radiusScale: 1.02,
+    },
+    {
+      id: 'ta-node-studio',
+      label: 'Sentiment Studio',
+      category: 'Full-Stack System',
+      description:
+        'Reviews the offline-capable FastAPI API and interactive visual studio built for live demonstration.',
+      metric: 'Local CUDA & CPU',
+      angleDeg: 142,
+      radiusScale: 0.98,
+    },
+  ],
+  technologies: [
+    'Hugging Face Transformers',
+    'PyTorch & CUDA',
+    'IMDB Benchmark Split',
+    'FastAPI Backend',
+    'React & TypeScript',
+  ],
+  links: [],
+  orbit: {
+    ring: 0,
+    radiusX: 0.56,
+    radiusY: 0.44,
+    tiltRad: -0.21,
+    speedRad: 0.22,
+    initialAngleRad: 0.45,
+    glowHue: '245, 185, 92',
+    rimTint: '#fbbf24',
+  },
+};
+
 export function getDeveloperById(id: string | null): DeveloperProfile | null {
   if (!id) return null;
+  if (id === TA_MENTOR.id) return TA_MENTOR;
   return DEVELOPER_PROFILES.find((dev) => dev.id === id) ?? null;
 }

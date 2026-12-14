@@ -101,15 +101,6 @@ export const TEAM_MODEL_REGISTRY: readonly RegistryModelItem[] = [
     status: 'planned',
   },
   {
-    id: 'baseline-tfidf-logreg',
-    displayName: 'TF-IDF + Logistic Regression',
-    owner: 'Shared Team',
-    type: 'baseline',
-    baseCheckpoint: 'scikit-learn pipeline',
-    maxLength: 128,
-    status: 'planned',
-  },
-  {
     id: 'electra-small',
     displayName: 'ELECTRA-small',
     owner: 'Esmat',

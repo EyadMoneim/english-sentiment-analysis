@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Cpu, Layers, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
-import { DEVELOPER_PROFILES, type DeveloperProfile } from '../../data/developers';
+import { DEVELOPER_PROFILES, TA_MENTOR, type DeveloperProfile } from '../../data/developers';
 import { ContributionOrbitGraph } from './ContributionOrbitGraph';
 import { DeveloperOrbMedia } from './DeveloperOrbMedia';
 import type { OrbScreenOffset } from './OrbitalUniverseStage';
@@ -158,7 +158,11 @@ export function DeveloperProfileStage({
         >
           <div className="dev-profile__section-head">
             <Layers size={14} strokeWidth={1.9} aria-hidden="true" />
-            <h2 className="dev-profile__label">Verified Contributions to Sentiment Studio</h2>
+            <h2 className="dev-profile__label">
+              {developer.isTa
+                ? 'Discussion & Evaluation Focus'
+                : 'Verified Contributions to Sentiment Studio'}
+            </h2>
           </div>
 
           <div className="dev-contrib-grid">
@@ -189,7 +193,7 @@ export function DeveloperProfileStage({
         <nav className="dev-profile__switcher" aria-label="Switch developer profile">
           <span className="dev-profile__switcher-label">Explore another orbit</span>
           <div className="dev-profile__switcher-pills">
-            {DEVELOPER_PROFILES.map((member) => {
+            {[TA_MENTOR, ...DEVELOPER_PROFILES].map((member) => {
               const isCurrent = member.id === developer.id;
               return (
                 <button
